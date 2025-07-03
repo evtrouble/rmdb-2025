@@ -78,7 +78,10 @@ public:
         {
             hidden_columns = {{.name = TXN_ID_FIELD,
                                .type = TYPE_INT,
-                               .len = sizeof(txn_id_t)}};
+                               .len = sizeof(txn_id_t)},
+                            {.name = PAGE_NO_FIELD,
+                               .type = TYPE_INT,
+                               .len = sizeof(int)}};
         }
     }
 
@@ -173,6 +176,7 @@ public:
 
     // 定义MVCC隐藏字段
     static constexpr const char* TXN_ID_FIELD = "__txn_id";
+    static constexpr const char* PAGE_NO_FIELD = "__page_no";
 
     // 获取MVCC所需的隐藏字段定义
     inline std::vector<ColDef>& get_hidden_columns() {
@@ -181,14 +185,14 @@ public:
 
     // 获取隐藏字段数量
     inline size_t get_hidden_column_count() const {
-        return (concurrency_mode_ == ConcurrencyMode::MVCC) ? 1 : 0;
+        return (concurrency_mode_ == ConcurrencyMode::MVCC) ? 2 : 0;
     }
 
     inline size_t get_start_offset() const {
         if (concurrency_mode_ != ConcurrencyMode::MVCC) [[unlikely]] {
             return 0; // 非MVCC模式下没有隐藏字段
         }
-        return sizeof(txn_id_t); // 假设隐藏字段是事务ID，占用sizeof(txn_id_t)字节
+        return sizeof(txn_id_t) + sizeof(int);
     }
 
     txn_id_t get_record_txn_id(const char* data) const {

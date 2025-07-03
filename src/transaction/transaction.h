@@ -123,25 +123,3 @@ private:
 
   TransactionManager *txn_manager_{nullptr}; // 事务管理器指针，用于访问全局事务表等资源
 };
-
-struct UndoLog
-{
-  /* 此日志是否为删除标记 */
-  // bool is_deleted_;
-  /* 此撤销日志修改的字段 */
-  // std::vector<bool> modified_fields_;
-  /* 修改后的字段 */
-  // std::vector<Value> tuple_;
-  RmRecord tuple_;
-  /* 此撤销日志的时间戳 */
-  // timestamp_t ts_{INVALID_TS};
-  Transaction *txn_;
-  /* 撤销日志的前一个版本 */
-  UndoLog* prev_version_{nullptr};
-
-  // 不需要增加引用计数，在写入表中时已经增加过
-  UndoLog(const RmRecord& tuple, Transaction* txn)
-   : tuple_(std::move(tuple)), txn_(txn), prev_version_{nullptr} {}
-
-  ~UndoLog() { txn_->release(); }
-};
