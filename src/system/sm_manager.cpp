@@ -613,9 +613,6 @@ void SmManager::load_csv_data(std::string &file_name, std::string &tab_name, Con
         //                                     AbortReason::UPGRADE_CONFLICT);
         // }
 
-        // 设置事务ID (参考Next方法)
-        txn_mgr->set_record_txn_id(rec.data, context->txn_, false);
-
         // 插入记录到文件
         Rid rid = fh_->insert_record(rec.data, context);
 
