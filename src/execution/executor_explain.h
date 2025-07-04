@@ -99,20 +99,23 @@ private:
     {
         std::string result;
 
-        // 左侧列名（必须包含表名前缀）
-        result += formatColumnName(cond.lhs_col, stmt, use_alias, use_raw);
+        // 如果需要交换，创建一个临时的条件对象
+        Condition working_cond = cond;
+
+        // 左侧列名（总是列，不会是值）
+        result += formatColumnName(working_cond.lhs_col, stmt, use_alias, use_raw);
 
         // 操作符
-        result += getOpString(cond.op);
+        result += getOpString(working_cond.op);
 
         // 右侧值或列名
-        if (cond.is_rhs_val)
+        if (working_cond.is_rhs_val)
         {
-            result += getValueString(cond.rhs_val, true);
+            result += getValueString(working_cond.rhs_val, true);
         }
         else
         {
-            result += formatColumnName(cond.rhs_col, stmt, use_alias, use_raw);
+            result += formatColumnName(working_cond.rhs_col, stmt, use_alias, use_raw);
         }
 
         return result;
@@ -277,12 +280,12 @@ private:
                 result += indent_str + "Filter(condition=[" + formatSortedList(conditions) + "])\n";
 
                 // Scan节点
-                std::string scan_type = (plan->tag == T_SeqScan) ? "Scan" : "IndexScan";
+                std::string scan_type = (plan->tag == T_SeqScan) ? "Scan" : "Scan";
                 result += std::string(depth + 1, '\t') + scan_type + "(table=" + display_name + ")\n";
             }
             else
             {
-                std::string scan_type = (plan->tag == T_SeqScan) ? "Scan" : "IndexScan";
+                std::string scan_type = (plan->tag == T_SeqScan) ? "Scan" : "Scan";
                 result += indent_str + scan_type + "(table=" + display_name + ")\n";
             }
             break;

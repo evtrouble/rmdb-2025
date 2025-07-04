@@ -190,7 +190,7 @@ void QlManager::run_cmd_utility(std::shared_ptr<Plan> plan, txn_id_t *txn_id, Co
     case T_LoadData:
     {
         auto x = std::static_pointer_cast<OtherPlan>(plan);
-        sm_manager_->load_csv_data(x->file_name_, x->tab_name_, context);
+        sm_manager_->load_csv_data_threaded(x->file_name_, x->tab_name_, context);
         break;
     }
     case T_IoEnable:
@@ -282,7 +282,8 @@ void QlManager::select_from(std::unique_ptr<AbstractExecutor> executorTreeRoot, 
     auto Tuples = executorTreeRoot->next_batch();
     while (Tuples.size())
     {
-        for(auto& Tuple : Tuples) {
+        for (auto &Tuple : Tuples)
+        {
             std::vector<std::string> columns;
             for (auto &col : executorTreeRoot->cols())
             {
