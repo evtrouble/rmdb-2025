@@ -53,9 +53,13 @@ class RmFileHandle
 
 private:
     RmManager *rm_manager_; // 记录管理器，用于管理表的数据文件
-    int fd_;             // 打开文件后产生的文件句柄
-    RmFileHdr file_hdr_; // 文件头，维护当前表文件的元数据
-    std::shared_mutex lock_;    // 锁，用于保护文件头的读写操作
+    struct FileHdr {
+        int fd_;             // 打开文件后产生的文件句柄
+        RmFileHdr file_hdr_;        // 文件头，维护当前表文件的元数据
+        std::shared_mutex lock_;    // 锁，用于保护文件头的读写操作
+        FileHdr(int fd) : fd_(fd) {}
+    } heap, history;
+
     bool is_deleted_ = false; // 标记文件是否被删除
 
     struct CleaningProgress {
@@ -66,39 +70,48 @@ private:
     CleaningProgress cleaning_progress_;        // 清理进度记录
 
 public:
-    RmFileHandle(RmManager *rm_manager, int fd)
-        : rm_manager_(rm_manager), fd_(fd)
+    RmFileHandle(RmManager *rm_manager, int fd, int fd_sub)
+        : rm_manager_(rm_manager), heap(fd), history(fd_sub)
     {
         DiskManager *disk_manager_ = rm_manager_->disk_manager_;
         // 注意：这里从磁盘中读出文件描述符为fd的文件的file_hdr，读到内存中
         // 这里实际就是初始化file_hdr，只不过是从磁盘中读出进行初始化
         // init file_hdr_
-        disk_manager_->read_page(fd, RM_FILE_HDR_PAGE, (char *)&file_hdr_, sizeof(file_hdr_));
+        disk_manager_->read_page(fd, RM_FILE_HDR_PAGE, (char *)&heap.file_hdr_, sizeof(heap.file_hdr_));
         // disk_manager管理的fd对应的文件中，设置从file_hdr_.num_pages开始分配page_no
-        disk_manager_->set_fd2pageno(fd, file_hdr_.num_pages);
+        disk_manager_->set_fd2pageno(fd, heap.file_hdr_.num_pages);
+
+        disk_manager_->read_page(fd, RM_FILE_HDR_PAGE, (char *)&history.file_hdr_, sizeof(history.file_hdr_));
+        // disk_manager管理的fd对应的文件中，设置从file_hdr_.num_pages开始分配page_no
+        history.file_hdr_.num_pages = 1;
+        history.file_hdr_.first_free_page_no = -1;
+        disk_manager_->set_fd2pageno(fd, history.file_hdr_.num_pages);
     }
 
     ~RmFileHandle()
     {
         DiskManager *disk_manager_ = rm_manager_->disk_manager_;
         if(is_deleted_) {
-            std::string file_name = disk_manager_->get_file_name(fd_);
+            std::string file_name = disk_manager_->get_file_name(heap.fd_);
             // 如果文件被标记为已删除，则不需要写回file_hdr到磁盘
             rm_manager_->close_file(this, false);
-            disk_manager_->destroy_file(file_name);
+            disk_manager_->destroy_file(disk_manager_->get_file_name(heap.fd_));
+            disk_manager_->destroy_file(disk_manager_->get_file_name(history.fd_));
         }
         else
             rm_manager_->close_file(this);
     }
 
-    int get_approximate_num() { return file_hdr_.num_pages * file_hdr_.num_records_per_page; }
+    int get_approximate_num() { return heap.file_hdr_.num_pages * get_num_records_per_page(); }
 
-    RmFileHdr get_file_hdr() const { return file_hdr_; }
-    int GetFd() { return fd_; }
+    RmFileHdr get_file_hdr() const { return heap.file_hdr_; }
+    int get_num_records_per_page() const { return heap.file_hdr_.num_records_per_page; }
+    int get_record_size() const { return heap.file_hdr_.record_size; }
+    int GetFd() { return heap.fd_; }
     inline void mark_deleted() { is_deleted_ = true; } // 标记文件为已删除
     inline int get_page_num() {
-        std::shared_lock lock(lock_);
-        return file_hdr_.num_pages;
+        std::shared_lock lock(heap.lock_);
+        return heap.file_hdr_.num_pages;
     }
     inline BufferPoolManager *get_buffer_pool_manager() const
     {
@@ -129,9 +142,9 @@ public:
     void abort_delete_record(const Rid &rid, char *buf);
     void abort_update_record(const Rid &rid, char *buf);
 
-    RmPageHandle create_new_page_handle();
+    RmPageHandle create_new_page_handle(FileHdr& hdr);
 
-    RmPageHandle fetch_page_handle(int page_no);
+    RmPageHandle fetch_page_handle(FileHdr& hdr,int page_no);
     void ensure_file_size();
 
     void clean_page(int page_no, TransactionManager *txn_mgr, timestamp_t watermark);
@@ -144,8 +157,14 @@ public:
      */
     bool clean_pages(TransactionManager* txn_mgr, timestamp_t watermark);
 
-private:
-    RmPageHandle create_page_handle();
+    std::unique_ptr<RmRecord> GetVisibleRecord(const Rid &rid, Transaction *current_txn);
+    std::unique_ptr<RmRecord> GetHistoryVisibleRecord(Rid &history_rid, Transaction *current_txn);
+    Rid UpdateUndoLink(char* buf, Context* context);
 
-    void release_page_handle(RmPageHandle &page_handle);
+private:
+    RmPageHandle create_page_handle(FileHdr& hdr);
+    Rid insert_record(char *buf, Context *context, FileHdr& hdr);
+    void TruncateVersionChain(Rid rid, timestamp_t watermark, TransactionManager* txn_manager);
+    void DeleteVersionChain(Rid rid, timestamp_t watermark, TransactionManager *txn_manager);
+    void release_page_handle(FileHdr& hdr, RmPageHandle &page_handle);
 };

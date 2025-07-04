@@ -58,6 +58,12 @@ public:
         // head page直接写入磁盘，没有经过缓冲区的NewPage，那么也就不需要FlushPage
         disk_manager_->write_page(fd, RM_FILE_HDR_PAGE, (char *)&file_hdr, sizeof(file_hdr));
         disk_manager_->close_file(fd);
+
+        std::string filename_copy = filename + ".sub";
+        disk_manager_->create_file(filename_copy);
+        fd = disk_manager_->open_file(filename_copy);
+        disk_manager_->write_page(fd, RM_FILE_HDR_PAGE, (char *)&file_hdr, sizeof(file_hdr));
+        disk_manager_->close_file(fd);
     }
 
     /**

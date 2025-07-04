@@ -36,7 +36,7 @@ enum class WType { INSERT_TUPLE = 0, DELETE_TUPLE, UPDATE_TUPLE, IX_INSERT_TUPLE
  * | wtype | tab_name | tuple_rid | tuple_value |
  * ----------------------------------------------
  */
-class UndoLog;
+class Transaction;
 class WriteRecord
 {
 public:
@@ -46,13 +46,11 @@ public:
     WriteRecord(WType wtype, const std::string &tab_name, const Rid &rid)
         : wtype_(wtype), tab_name_(tab_name), rid_(rid) {}
 
-    // constructor for index delete & insert operation
-    WriteRecord(WType wtype, const std::string &tab_name, const Rid &rid, const RmRecord &record)
-        : wtype_(wtype), tab_name_(tab_name), rid_(rid), record_(std::move(record)) {}
-
-    // onstructor for delete & update operation
-    WriteRecord(WType wtype, const std::string &tab_name, const Rid &rid, UndoLog *undolog)
-        : wtype_(wtype), tab_name_(tab_name), rid_(rid), undolog_(undolog) {}
+    // constructor for delete & insert operation
+    WriteRecord(WType wtype, const std::string &tab_name, const Rid &rid, 
+        const RmRecord &record, Transaction *txn = nullptr)
+        : wtype_(wtype), tab_name_(tab_name), rid_(rid), 
+        record_(std::move(record)), txn_(txn) {}
 
     ~WriteRecord() = default;
 
@@ -64,14 +62,14 @@ public:
 
     inline std::string &GetTableName() { return tab_name_; }
 
-    inline UndoLog *GetUndoLog() { return undolog_; }
+    inline Transaction* GetTxn() { return txn_; }
 
 private:
     WType wtype_;
     std::string tab_name_;
     Rid rid_;
     RmRecord record_;
-    UndoLog *undolog_ = nullptr;
+    Transaction *txn_;
 };
 
 /* 多粒度锁，加锁对象的类型，包括记录和表 */

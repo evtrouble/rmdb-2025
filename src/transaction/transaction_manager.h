@@ -32,15 +32,6 @@ enum class ConcurrencyMode
     MVCC
 };
 
-struct PageVersionInfo
-{
-    std::shared_mutex mutex_;
-    /** 存储所有槽的先前版本信息。注意：不要使用 `[x]` 来访问它，因为
-     * 即使不存在也会创建新元素。请使用 `find` 来代替。
-     */
-    std::unordered_map<slot_offset_t, UndoLog*> prev_version_;
-};
-
 class TransactionManager
 {
 public:
@@ -81,7 +72,11 @@ public:
                                .len = sizeof(txn_id_t)},
                             {.name = PAGE_NO_FIELD,
                                .type = TYPE_INT,
-                               .len = sizeof(int)}};
+                               .len = sizeof(int)}, 
+                            {.name = SLOT_NO_FIELD,
+                               .type = TYPE_INT,
+                               .len = sizeof(int)}
+                            };
         }
     }
 
@@ -130,15 +125,6 @@ public:
     std::shared_mutex txn_map_mutex_;
     /** ------------------------以下函数仅可能在MVCC当中使用------------------------------------------*/
 
-    std::shared_ptr<PageVersionInfo> GetPageVersionInfo(const PageId &page_id);
-
-    void TruncateVersionChain(std::shared_ptr<PageVersionInfo> page_info,
-                            const Rid &rid, timestamp_t watermark);
-    void TruncateVersionChain(int fd, const Rid &rid, timestamp_t watermark);
-
-    void DeleteVersionChain(int fd, const Rid &rid);
-    void DeleteVersionChain(std::shared_ptr<PageVersionInfo> page_info, const PageId &page_id, const Rid &rid);
-
     void StartPurgeCleaner();
     inline void StopPurgeCleaner() { 
         terminate_purge_cleaner_ = true;
@@ -163,20 +149,10 @@ public:
         return iter->second;
     }
 
-    std::optional<RmRecord> GetVisibleRecord(int fd, const Rid &rid, Transaction *current_txn);
-    std::optional<RmRecord> GetVisibleRecord(std::shared_ptr<PageVersionInfo> page_info_ptr,
-                                             const Rid &rid, Transaction* current_txn);
-
-    bool UpdateUndoLink(int fd, const Rid &rid, UndoLog* prev_link,
-                                            std::function<bool(UndoLog*)> &&check = nullptr);
-    /** 保护版本信息 */
-    std::shared_mutex version_info_mutex_;
-    /** 存储表堆中每个元组的先前版本。 */
-    std::unordered_map<PageId, std::shared_ptr<PageVersionInfo>, PageIdHash> version_info_;
-
     // 定义MVCC隐藏字段
     static constexpr const char* TXN_ID_FIELD = "__txn_id";
     static constexpr const char* PAGE_NO_FIELD = "__page_no";
+    static constexpr const char* SLOT_NO_FIELD = "__slot_no";
 
     // 获取MVCC所需的隐藏字段定义
     inline std::vector<ColDef>& get_hidden_columns() {
@@ -185,14 +161,14 @@ public:
 
     // 获取隐藏字段数量
     inline size_t get_hidden_column_count() const {
-        return (concurrency_mode_ == ConcurrencyMode::MVCC) ? 2 : 0;
+        return (concurrency_mode_ == ConcurrencyMode::MVCC) ? 3 : 0;
     }
 
     inline size_t get_start_offset() const {
         if (concurrency_mode_ != ConcurrencyMode::MVCC) [[unlikely]] {
             return 0; // 非MVCC模式下没有隐藏字段
         }
-        return sizeof(txn_id_t) + sizeof(int);
+        return sizeof(txn_id_t) + 2 * sizeof(int);
     }
 
     txn_id_t get_record_txn_id(const char* data) const {
@@ -202,6 +178,22 @@ public:
         txn_id_t txn_id;
         memcpy(&txn_id, data, sizeof(txn_id_t));
         return txn_id;
+    }
+
+    Rid get_rid(const char* data) const {
+        Rid rid{.page_no = -1};
+        if (concurrency_mode_ != ConcurrencyMode::MVCC) [[unlikely]] {
+            return rid;
+        }
+        memcpy(&rid, data + sizeof(txn_id_t), sizeof(rid));
+        return rid;
+    }
+
+    void set_rid(char* data, const Rid& rid) const {
+        if (concurrency_mode_ != ConcurrencyMode::MVCC) [[unlikely]] {
+            return;
+        }
+        memcpy(data + sizeof(txn_id_t), &rid, sizeof(rid));
     }
 
     void set_record_txn_id(char* data, Transaction* txn, bool is_delete = false) const {

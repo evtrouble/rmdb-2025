@@ -141,31 +141,29 @@ void TransactionManager::abort(Context *context, LogManager *log_manager)
                     ->abort_insert_record(rid);
                 break;
             case WType::DELETE_TUPLE: {
-                auto undolog = write_record->GetUndoLog();
                 auto fh = sm_manager_->get_table_handle(write_record->GetTableName());
-                if (undolog == nullptr)
+                if (concurrency_mode_ != ConcurrencyMode::MVCC)
                 {
                     fh->abort_delete_record(rid, write_record->GetRecord().data);
                 }
                 else
                 {
-                    undolog->txn_->dup(); // 增加引用计数
-                    fh->abort_delete_record(rid, undolog->tuple_.data);
+                    write_record->GetTxn()->dup(); // 增加引用计数
+                    fh->abort_delete_record(rid, write_record->GetRecord().data);
                     txn->release();
                 }
                 break;
             }
             case WType::UPDATE_TUPLE:{
-                auto undolog = write_record->GetUndoLog();
                 auto fh = sm_manager_->get_table_handle(write_record->GetTableName());
-                if (undolog == nullptr)
+                if (concurrency_mode_ != ConcurrencyMode::MVCC)
                 {
                     fh->abort_update_record(rid, write_record->GetRecord().data);
                 }
                 else
                 {
-                    undolog->txn_->dup(); // 增加引用计数
-                    fh->abort_update_record(rid, undolog->tuple_.data);
+                    write_record->GetTxn()->dup(); // 增加引用计数
+                    fh->abort_update_record(rid, write_record->GetRecord().data);
                     txn->release();
                 }
                 break;
@@ -219,199 +217,6 @@ void TransactionManager::abort(Context *context, LogManager *log_manager)
     txn->set_state(TransactionState::ABORTED);
     running_txns_.RemoveTxn(txn->get_start_ts());
     txn->reset();
-}
-
-bool TransactionManager::UpdateUndoLink(int fd, const Rid &rid, UndoLog* prev_link,
-                                            std::function<bool(UndoLog*)> &&check) {
-        // 1. 快速路径：如果不需要更新版本且没有check函数，直接返回
-    if (!prev_link && !check) {
-        return true;
-    }
-    
-    PageId page_id{fd, rid.page_no};
-    std::shared_ptr<PageVersionInfo> page_info;
-    {
-        // 2. 获取页面版本信息 - 使用局部作用域减少全局锁持有时间
-        std::shared_lock global_lock(version_info_mutex_);
-        auto it = version_info_.find(page_id);
-        if (it != version_info_.end()) {
-            page_info = it->second;
-        }
-    }
-    
-    // 3. 如果需要创建新页面，使用写锁重新检查和创建
-    if (!page_info) {
-        std::lock_guard global_lock(version_info_mutex_);
-        page_info = version_info_.try_emplace(page_id, std::make_shared<PageVersionInfo>()).first->second;
-    }
-    
-    // 4. 更新版本链 - 使用页面级锁
-    std::lock_guard page_lock(page_info->mutex_);
-    
-    // 5. 获取当前版本用于check
-    UndoLog* current_version = nullptr;
-    auto version_it = page_info->prev_version_.find(rid.slot_no);
-    if (version_it != page_info->prev_version_.end()) {
-        current_version = version_it->second;
-    }
-    
-    // 6. 执行check函数
-    if (check && !check(current_version)) {
-        return false;
-    }
-    
-    // 7. 更新版本信息
-    prev_link->prev_version_ = current_version;
-    
-    // 更新或插入新版本
-    page_info->prev_version_.insert_or_assign(rid.slot_no, prev_link);
-    return true;
-}
-
-std::optional<RmRecord> TransactionManager::GetVisibleRecord(int fd, const Rid& rid, Transaction* current_txn) {
-    if (!current_txn) {
-        return std::nullopt;
-    }
-
-    PageId page_id{fd, rid.page_no};
-    // 获取版本链头
-    std::shared_lock global_lock(version_info_mutex_);
-    auto page_info = version_info_.find(page_id);
-    if (page_info == version_info_.end()) {
-        return std::nullopt;
-    }
-    auto page_info_ptr = page_info->second;
-    global_lock.unlock(); // 释放全局锁以避免长时间持有
-    
-    return GetVisibleRecord(page_info_ptr, rid, current_txn);
-}
-
-std::optional<RmRecord> TransactionManager::GetVisibleRecord(std::shared_ptr<PageVersionInfo> page_info_ptr,
-                                             const Rid &rid, Transaction* current_txn)
-{
-    // 获取记录版本链
-    std::shared_lock lock(page_info_ptr->mutex_);
-    auto it = page_info_ptr->prev_version_.find(rid.slot_no);
-    if (it == page_info_ptr->prev_version_.end()) {
-        return std::nullopt;
-    }
-    auto current = it->second;
-    lock.unlock(); // 释放锁以避免长时间持有
-
-    // 遍历版本链找到可见版本
-    while (current) {
-        // 已提交事务的版本根据时间戳判断可见性
-        int ts = current->txn_->get_commit_ts();
-        if (ts != INVALID_TIMESTAMP && ts <= current_txn->get_start_ts())
-        {
-            return RmRecord(current->tuple_.data, current->tuple_.size, false);
-        }
-
-        // 获取前一个版本
-        current = current->prev_version_;
-    }
-    
-    return std::nullopt;
-}
-
-void TransactionManager::TruncateVersionChain(int fd, const Rid& rid, timestamp_t watermark) {
-    // 先用读锁获取page_info
-    PageId page_id{fd, rid.page_no};
-    std::shared_lock global_read_lock(version_info_mutex_);
-    auto page_it = version_info_.find(page_id);
-    if (page_it == version_info_.end()) {
-        return;
-    }
-    auto page_info = page_it->second;
-    global_read_lock.unlock();  // 获取到版本链头后释放全局读锁
-    
-    TruncateVersionChain(page_info, rid, watermark);
-}
-
-void TransactionManager::DeleteVersionChain(int fd, const Rid& rid) {
-    // 先用读锁获取page_info
-    PageId page_id{fd, rid.page_no};
-    std::shared_lock global_read_lock(version_info_mutex_);
-    auto page_it = version_info_.find(page_id);
-    if (page_it == version_info_.end()) {
-        return;
-    }
-    auto page_info = page_it->second;
-    global_read_lock.unlock();
-    
-    DeleteVersionChain(page_info, page_id, rid);
-}
-
-void TransactionManager::DeleteVersionChain(std::shared_ptr<PageVersionInfo> page_info, 
-                                                   const PageId& page_id, const Rid& rid) {
-    // 获取page级别的写锁来保护空检查和删除操作
-    std::unique_lock page_lock(page_info->mutex_);
-    
-    auto version_it = page_info->prev_version_.find(rid.slot_no);
-    if (version_it != page_info->prev_version_.end()) {
-        auto current = version_it->second;
-        page_info->prev_version_.erase(version_it);
-        
-        // 检查是否删除后变为空
-        bool is_empty = page_info->prev_version_.empty();
-        page_lock.unlock();  // 释放页面锁以避免长时间持有
-        if (is_empty) {
-            std::lock_guard global_write_lock(version_info_mutex_);
-            // 二次检查,因为可能在释放页面锁后其他线程添加了记录
-            if (page_info->prev_version_.empty()) {
-                version_info_.erase(page_id);
-            }
-        }
-        
-        // 清理链上所有版本
-        while (current) {
-            auto tmp = current;
-            current = current->prev_version_;
-            delete tmp;
-        }
-    }
-}
-
-void TransactionManager::TruncateVersionChain(std::shared_ptr<PageVersionInfo> page_info,
-                                                        const Rid &rid, timestamp_t watermark) {
-    // 获取页面级读锁保护版本链遍历
-    std::shared_lock page_lock(page_info->mutex_);
-    auto version_it = page_info->prev_version_.find(rid.slot_no);
-    if (version_it == page_info->prev_version_.end()) {
-        return;
-    }
-    auto* current = version_it->second;
-    page_lock.unlock();  // 释放读锁以避免长时间持有，后续操作需要写锁
-   
-    // 遍历版本链找到截断点 - 保持页面级读锁
-    while (current) {
-        int ts = current->txn_->get_commit_ts();;
-        if (ts != INVALID_TIMESTAMP && ts < watermark) {
-            // 设置截断点的下一个版本为空
-            auto next = current->prev_version_;
-            current->prev_version_ = nullptr; // 清除当前版本的前一个版本引用
-
-            // 清理被截断部分的引用计数
-            while (next) {
-                auto tmp = next;
-                next = next->prev_version_;
-                delete tmp;
-            }
-            return;
-        }
-        
-        current = current->prev_version_;
-    }
-}
-
-std::shared_ptr<PageVersionInfo> TransactionManager::GetPageVersionInfo(const PageId& page_id) {
-    // 获取页面版本信息
-    std::shared_lock global_read_lock(version_info_mutex_);
-    auto page_it = version_info_.find(page_id);
-    if (page_it == version_info_.end()) {
-        return nullptr;
-    }
-    return page_it->second;
 }
 
 void TransactionManager::PurgeCleaning()

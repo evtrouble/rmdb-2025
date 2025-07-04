@@ -43,6 +43,8 @@ struct Rid
     }
 
     friend bool operator!=(const Rid &x, const Rid &y) { return !(x == y); }
+
+    bool is_vaild() const { return page_no != -1; }
 };
 
 namespace std {

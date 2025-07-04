@@ -68,7 +68,6 @@ public:
             throw TransactionAbortException(context_->txn_->get_transaction_id(), 
                 AbortReason::UPGRADE_CONFLICT);
         }
-        txn_mgr->set_record_txn_id(rec.data, context_->txn_, false);
         rid_ = fh_->insert_record(rec.data, context_);
         context_->txn_->append_write_record(new WriteRecord(WType::INSERT_TUPLE,
                                                             tab_name_, rid_));

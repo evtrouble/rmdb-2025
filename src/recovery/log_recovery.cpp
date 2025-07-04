@@ -113,8 +113,8 @@ void RecoveryManager::redo()
                 if(fh_ == nullptr) {
                     break;  // 表不存在，跳过
                 }
-                while(fh_->file_hdr_.num_pages <= update_log_record->rid_.page_no) {
-                    RmPageHandle page_handle = fh_->create_new_page_handle();
+                while(fh_->heap.file_hdr_.num_pages <= update_log_record->rid_.page_no) {
+                    RmPageHandle page_handle = fh_->create_new_page_handle(fh_->heap);
                     buffer_pool_manager_->unpin_page(page_handle.page->get_page_id(), false);
                 }
                 
@@ -124,7 +124,8 @@ void RecoveryManager::redo()
                     break;  // 事务不存在，跳过
                 }
                 auto &txn = txn_it->second;
-                
+
+                txn_manager_->set_rid(update_log_record->after_value_.data, Rid{.page_no = -1});
                 fh_->recovery_insert_record(update_log_record->rid_, update_log_record->after_value_.data);
                 txn->append_write_record(new WriteRecord(WType::UPDATE_TUPLE,
                             table_name, update_log_record->rid_, update_log_record->before_value_));
@@ -140,8 +141,8 @@ void RecoveryManager::redo()
                     break;  // 表不存在，跳过
                 }
 
-                while(fh_->file_hdr_.num_pages <= insert_log_record->rid_.page_no) {
-                    RmPageHandle page_handle = fh_->create_new_page_handle();
+                while(fh_->heap.file_hdr_.num_pages <= insert_log_record->rid_.page_no) {
+                    RmPageHandle page_handle = fh_->create_new_page_handle(fh_->heap);
                     buffer_pool_manager_->unpin_page(page_handle.page->get_page_id(), false);
                 }
                 
@@ -152,6 +153,7 @@ void RecoveryManager::redo()
                 }
                 auto &txn = txn_it->second;
                 
+                txn_manager_->set_rid(insert_log_record->insert_value_.data, Rid{.page_no = -1});
                 fh_->recovery_insert_record(insert_log_record->rid_, insert_log_record->insert_value_.data);
                 txn->append_write_record(new WriteRecord(WType::INSERT_TUPLE,
                             table_name, insert_log_record->rid_));
@@ -167,8 +169,8 @@ void RecoveryManager::redo()
                     break;  // 表不存在，跳过
                 }
 
-                while(fh_->file_hdr_.num_pages <= delete_log_record->rid_.page_no) {
-                    RmPageHandle page_handle = fh_->create_new_page_handle();
+                while(fh_->heap.file_hdr_.num_pages <= delete_log_record->rid_.page_no) {
+                    RmPageHandle page_handle = fh_->create_new_page_handle(fh_->heap);
                     buffer_pool_manager_->unpin_page(page_handle.page->get_page_id(), false);
                 }
                 
