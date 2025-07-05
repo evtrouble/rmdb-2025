@@ -112,6 +112,7 @@ std::unique_ptr<RmRecord> RmFileHandle::GetHistoryVisibleRecord(Rid& history_rid
             rm_manager_->buffer_pool_manager_->unpin_page(page_handle.page->get_page_id(), false);
             return record;
         }
+        history_rid = txn_manager->get_rid(data);
         rm_manager_->buffer_pool_manager_->unpin_page(page_handle.page->get_page_id(), false);
     }
     return nullptr;
