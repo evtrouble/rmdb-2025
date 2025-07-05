@@ -57,7 +57,7 @@ public:
 
         inline void clear_log() {
                 if(read_log_fd_ != -1) {
-                        ftruncate(read_log_fd_, 0);
+                        [[maybe_unused]]int discard = ftruncate(read_log_fd_, 0);
                 }
         }
 
