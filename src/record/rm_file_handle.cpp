@@ -48,8 +48,8 @@ void RmFileHandle::DeleteVersionChain(Rid rid, timestamp_t watermark, Transactio
         rid = txn_manager->get_rid(data);
         page_handle.page_hdr->num_records--;
 
-        if (page_handle.page_hdr->num_records == heap.file_hdr_.num_records_per_page - 1)
-            release_page_handle(heap, page_handle);
+        if (page_handle.page_hdr->num_records == get_num_records_per_page() - 1)
+            release_page_handle(history, page_handle);
         record_txn->release();
         rm_manager_->buffer_pool_manager_->unpin_page(page_handle.page->get_page_id(), true);
     }
@@ -368,7 +368,7 @@ void RmFileHandle::delete_record(const Rid &rid, Context *context)
         Bitmap::reset(page_handle.bitmap, rid.slot_no);
         page_handle.page_hdr->num_records--;
             // 4. 如果页面从满状态变为未满状态，需要更新空闲页面链表
-        if (page_handle.page_hdr->num_records == heap.file_hdr_.num_records_per_page - 1)
+        if (page_handle.page_hdr->num_records == get_num_records_per_page() - 1)
             release_page_handle(heap, page_handle);
     }
 
@@ -567,7 +567,7 @@ void RmFileHandle::abort_insert_record(const Rid &rid)
     page_handle.page_hdr->num_records--;
 
     // 4. 如果页面从满状态变为未满状态，需要更新空闲页面链表
-    if (page_handle.page_hdr->num_records == heap.file_hdr_.num_records_per_page - 1)
+    if (page_handle.page_hdr->num_records == get_num_records_per_page() - 1)
         release_page_handle(heap, page_handle);
 
     rm_manager_->buffer_pool_manager_->unpin_page(page_handle.page->get_page_id(), true);
@@ -659,8 +659,8 @@ void RmFileHandle::clean_page(int page_no, TransactionManager* txn_mgr, timestam
 
     // 处理需要删除的记录
     if (to_delete.size()) {
-        bool was_full = (page_handle.page_hdr->num_records == get_num_records_per_page());
         std::lock_guard write_lock(page_handle.page->latch_);
+        bool was_full = (page_handle.page_hdr->num_records == get_num_records_per_page());
         for(auto& [txn, slot_no] : to_delete) {
             Bitmap::reset(page_handle.bitmap, slot_no);
             txn->release();
