@@ -40,7 +40,7 @@ void RmFileHandle::DeleteVersionChain(Rid rid, timestamp_t watermark, Transactio
     while (rid.is_vaild())
     {
         RmPageHandle page_handle = fetch_page_handle(history, rid.page_no);
-        std::unique_lock lock(page_handle.page->latch_);
+        std::lock_guard lock(page_handle.page->latch_);
         char* data = page_handle.get_slot(rid.slot_no);
         txn_id_t txn_id = txn_manager->get_record_txn_id(data);
         Transaction* record_txn = txn_manager->get_or_create_transaction(txn_id);
@@ -175,7 +175,7 @@ std::vector<std::pair<std::unique_ptr<RmRecord>, int>> RmFileHandle::get_records
         auto record = std::make_unique<RmRecord>(heap.file_hdr_.record_size);
         memcpy(record->data, data, heap.file_hdr_.record_size);
         records.emplace_back(std::make_pair(std::move(record), slot_no));
-        rids.emplace_back(txn_manager->get_rid(data));
+        rids.emplace_back(Rid{});
     }
 
     lock.unlock();
@@ -623,9 +623,7 @@ void RmFileHandle::clean_page(int page_no, TransactionManager* txn_mgr, timestam
     // 清理当前页面
     RmPageHandle page_handle = fetch_page_handle(heap, page_no);
     std::vector<std::pair<Transaction*, int>> to_delete;
-    std::vector<std::pair<Rid, bool>> history_chain;
     to_delete.reserve(get_num_records_per_page());
-    history_chain.reserve(get_num_records_per_page());
 
     // 扫描页面中的所有槽位
     Rid rid{.page_no = page_no};
@@ -687,8 +685,8 @@ bool RmFileHandle::clean_pages(TransactionManager* txn_mgr, timestamp_t watermar
         
         clean_page(cleaning_progress_.current_page, txn_mgr, watermark);
         
-        cleaning_progress_.current_page++;
-        cleaning_progress_.pages_scanned++;
+        ++cleaning_progress_.current_page;
+        ++cleaning_progress_.pages_scanned;
     }
 
     // 如果完成了所有页面的扫描,重置进度

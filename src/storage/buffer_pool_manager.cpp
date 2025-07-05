@@ -148,6 +148,7 @@ bool BufferPoolManager::flush_page(const PageId& page_id) {
 
 Page* BufferPoolManager::new_page(PageId* page_id) {
     frame_id_t frame_id;
+    std::unique_lock lock(table_latch_);
     if (!find_victim_page(&frame_id)) return nullptr;
 
     // 分配新页面ID
@@ -155,7 +156,6 @@ Page* BufferPoolManager::new_page(PageId* page_id) {
 
     Page& page = pages_[frame_id];
     PageId old_page_id = page.id_;
-    std::unique_lock lock(table_latch_);
 
     // 处理页面替换
     if (old_page_id.fd != -1) {
