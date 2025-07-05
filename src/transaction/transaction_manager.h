@@ -168,7 +168,7 @@ public:
         if (concurrency_mode_ != ConcurrencyMode::MVCC) [[unlikely]] {
             return 0; // 非MVCC模式下没有隐藏字段
         }
-        return sizeof(txn_id_t) + 2 * sizeof(int);
+        return sizeof(txn_id_t) + sizeof(Rid);
     }
 
     txn_id_t get_record_txn_id(const char* data) const {

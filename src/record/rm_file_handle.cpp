@@ -46,7 +46,7 @@ void RmFileHandle::DeleteVersionChain(Rid rid, timestamp_t watermark, Transactio
         Transaction* record_txn = txn_manager->get_or_create_transaction(txn_id);
         Bitmap::reset(page_handle.bitmap, rid.slot_no);
         rid = txn_manager->get_rid(data);
-        page_handle.page_hdr->num_records--;
+        --page_handle.page_hdr->num_records;
 
         if (page_handle.page_hdr->num_records == get_num_records_per_page() - 1)
             release_page_handle(history, page_handle);
@@ -239,7 +239,7 @@ Rid RmFileHandle::insert_record(char *buf, Context *context, FileHdr& hdr)
         memcpy(slot, buf, get_record_size());
         
         // 6. 更新记录数
-        page_handle.page_hdr->num_records++;
+        ++page_handle.page_hdr->num_records;
         
         // 7. 如果页面已满，更新空闲页面链表
         if (page_handle.page_hdr->num_records == get_num_records_per_page())
@@ -367,7 +367,7 @@ void RmFileHandle::delete_record(const Rid &rid, Context *context)
         }
     } else {
         Bitmap::reset(page_handle.bitmap, rid.slot_no);
-        page_handle.page_hdr->num_records--;
+        --page_handle.page_hdr->num_records;
             // 4. 如果页面从满状态变为未满状态，需要更新空闲页面链表
         if (page_handle.page_hdr->num_records == get_num_records_per_page() - 1)
             release_page_handle(heap, page_handle);
@@ -384,7 +384,7 @@ void RmFileHandle::recovery_delete_record(const Rid &rid)
 
     bool is_occupied = is_record(page_handle, rid);
     if(is_occupied) {
-        page_handle.page_hdr->num_records--;
+        --page_handle.page_hdr->num_records;
         // 2. 更新bitmap和记录数
         Bitmap::reset(page_handle.bitmap, rid.slot_no);
 
@@ -439,7 +439,7 @@ void RmFileHandle::update_record(const Rid &rid, char *buf, Context *context)
         }
     }
 
-    memcpy(page_handle.get_slot(rid.slot_no), buf, get_record_size());
+    memcpy(data, buf, get_record_size());
     rm_manager_->buffer_pool_manager_->unpin_page(page_handle.page->get_page_id(), true);
 }
 
@@ -565,7 +565,7 @@ void RmFileHandle::abort_insert_record(const Rid &rid)
     }
     // 3. 更新bitmap，标记slot为空闲
     Bitmap::reset(page_handle.bitmap, rid.slot_no);
-    page_handle.page_hdr->num_records--;
+    --page_handle.page_hdr->num_records;
 
     // 4. 如果页面从满状态变为未满状态，需要更新空闲页面链表
     if (page_handle.page_hdr->num_records == get_num_records_per_page() - 1)
@@ -650,10 +650,14 @@ void RmFileHandle::clean_page(int page_no, TransactionManager* txn_mgr, timestam
             txn_id_t txn_id = txn_mgr->get_record_txn_id(data);
             Transaction *record_txn = txn_mgr->get_or_create_transaction(txn_id);
             rid = txn_mgr->get_rid(data);
-            history_chain.emplace_back(std::make_pair(rid, txn_mgr->need_clean(record_txn, watermark)));
-            if (history_chain.back().second && txn_mgr->is_deleted(txn_id))
+            if(txn_mgr->need_clean(record_txn, watermark)) {
+                DeleteVersionChain(rid, watermark, txn_mgr);
+                if(txn_mgr->is_deleted(txn_id))
+                    to_delete.emplace_back(std::make_pair(record_txn, slot_no));
+            }
+            else
             {
-                to_delete.emplace_back(std::make_pair(record_txn, slot_no));
+                TruncateVersionChain(rid, watermark, txn_mgr);
             }
         }
     }
@@ -672,11 +676,7 @@ void RmFileHandle::clean_page(int page_no, TransactionManager* txn_mgr, timestam
             release_page_handle(heap, page_handle);
         }
     }
-
     rm_manager_->buffer_pool_manager_->unpin_page(page_handle.page->get_page_id(), to_delete.size());
-    for(auto& [rid, is_delete] : history_chain) {
-        is_delete ? DeleteVersionChain(rid, watermark, txn_mgr) : TruncateVersionChain(rid, watermark, txn_mgr);
-    }
 }
 
 bool RmFileHandle::clean_pages(TransactionManager* txn_mgr, timestamp_t watermark) {
