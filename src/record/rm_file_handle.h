@@ -81,11 +81,11 @@ public:
         // disk_manager管理的fd对应的文件中，设置从file_hdr_.num_pages开始分配page_no
         disk_manager_->set_fd2pageno(fd, heap.file_hdr_.num_pages);
 
-        disk_manager_->read_page(fd, RM_FILE_HDR_PAGE, (char *)&history.file_hdr_, sizeof(history.file_hdr_));
+        disk_manager_->read_page(fd_sub, RM_FILE_HDR_PAGE, (char *)&history.file_hdr_, sizeof(history.file_hdr_));
         // disk_manager管理的fd对应的文件中，设置从file_hdr_.num_pages开始分配page_no
         history.file_hdr_.num_pages = 1;
-        history.file_hdr_.first_free_page_no = -1;
-        disk_manager_->set_fd2pageno(fd, history.file_hdr_.num_pages);
+        history.file_hdr_.first_free_page_no = RM_NO_PAGE;
+        disk_manager_->set_fd2pageno(fd_sub, history.file_hdr_.num_pages);
     }
 
     ~RmFileHandle()

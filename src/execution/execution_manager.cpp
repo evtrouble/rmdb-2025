@@ -224,7 +224,6 @@ std::string makeAggFuncCaptions(const TabCol &sel_col)
 }
 
 // 执行select语句，select语句的输出除了需要返回客户端外，还需要写入output.txt文件中
-// 执行select语句，select语句的输出除了需要返回客户端外，还需要写入output.txt文件中
 void QlManager::select_from(std::unique_ptr<AbstractExecutor> executorTreeRoot, const std::vector<TabCol> &sel_cols,
                             Context *context)
 {
@@ -331,12 +330,15 @@ void QlManager::select_from(std::unique_ptr<AbstractExecutor> executorTreeRoot, 
             // print record into buffer
             rec_printer.print_record(columns, context);
             // print record into file
-            buffer.append("|");
-            for (size_t i = 0; i < columns.size(); ++i)
-            {
-                buffer.append(" ").append(columns[i]).append(" |");
+            if (sm_manager_->io_enabled_) {
+                buffer.append("|");
+                for (size_t i = 0; i < columns.size(); ++i)
+                {
+                    buffer.append(" ").append(columns[i]).append(" |");
+                }
+                buffer.append("\n");
             }
-            buffer.append("\n");
+
             num_rec++;
             // 缓冲区满时写入
             if (buffer.size() >= 8096)
@@ -353,7 +355,9 @@ void QlManager::select_from(std::unique_ptr<AbstractExecutor> executorTreeRoot, 
     {
         discard = ::write(fd, buffer.data(), buffer.size());
     }
-    close(fd);
+
+    if(sm_manager_->io_enabled_)
+        close(fd);
     // Print footer into buffer
     rec_printer.print_separator(context);
     // Print record count into buffer
