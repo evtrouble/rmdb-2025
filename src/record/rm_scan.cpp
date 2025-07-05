@@ -22,7 +22,8 @@ RmScan::RmScan(std::shared_ptr<RmFileHandle> file_handle, Context* context) :
     page_num = file_handle->get_page_num();
     // 预分配空间，避免后续resize
     load_next_page();  // 加载第一页数据
-    rid_.slot_no = current_records_[current_record_idx_].second;
+    if(!is_end())
+        rid_.slot_no = current_records_[current_record_idx_].second;
 }
 
 void RmScan::next() {

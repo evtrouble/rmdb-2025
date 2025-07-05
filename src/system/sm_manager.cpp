@@ -540,219 +540,6 @@ void SmManager::show_index(const std::string &tab_name, Context *context)
         ::close(fd);
     }
 }
-void SmManager::load_csv_data(std::string &file_name, std::string &tab_name, Context *context)
-{
-    std::ifstream file(file_name);
-    if (!file.is_open())
-    {
-        throw RMDBError("Failed to open file: " + file_name);
-    }
-
-    auto tab_ = db_.get_table(tab_name);
-    auto fh_ = fhs_[tab_name].get();
-    TransactionManager *txn_mgr = context->txn_->get_txn_manager();
-
-    // Skip the first line (header)
-    std::string line;
-    std::getline(file, line, '\n');
-
-    // 使用while循环，检查getline的返回值
-    while (std::getline(file, line, '\n'))
-    {
-        if (line.empty())
-        {
-            continue; // 跳过空行
-        }
-
-        std::stringstream line_stream(line);
-        std::string cell;
-
-        // Make record buffer (参考Next方法)
-        RmRecord rec(fh_->get_file_hdr().record_size);
-
-        int hidden_column_count = txn_mgr->get_hidden_column_count();
-
-        // 解析CSV数据并填充记录
-        for (size_t i = hidden_column_count; i < tab_.cols.size(); ++i)
-        {
-            const auto &col = tab_.cols[i];
-            std::getline(line_stream, cell, ',');
-
-            switch (col.type)
-            {
-            case ColType::TYPE_INT:
-            {
-                int value = parse_int(cell);
-                *(reinterpret_cast<int *>(rec.data + col.offset)) = value;
-                break;
-            }
-            case ColType::TYPE_FLOAT:
-            {
-                float value = parse_float(cell);
-                *(reinterpret_cast<float *>(rec.data + col.offset)) = value;
-                break;
-            }
-            case ColType::TYPE_STRING:
-            {
-                std::memcpy(rec.data + col.offset, cell.c_str(), col.len);
-                break;
-            }
-            case ColType::TYPE_DATETIME:
-            {
-                std::memcpy(rec.data + col.offset, cell.c_str(), col.len);
-                break;
-            }
-            }
-        }
-
-        // 获取排他锁 (参考Next方法)
-        // if (!context->lock_mgr_->lock_exclusive_on_key(context->txn_, fh_->GetFd(),
-        //                                                rec.data + txn_mgr->get_start_offset()))
-        // {
-        //     throw TransactionAbortException(context->txn_->get_transaction_id(),
-        //                                     AbortReason::UPGRADE_CONFLICT);
-        // }
-
-        // 插入记录到文件
-        Rid rid = fh_->insert_record(rec.data, context);
-
-        // 添加写记录到事务日志 (参考Next方法)
-        // context->txn_->append_write_record(new WriteRecord(WType::INSERT_TUPLE,
-        //    tab_name, rid));
-
-        // 更新索引 (参考Next方法的索引更新逻辑)
-        for (size_t id = 0; id < tab_.indexes.size(); id++)
-        {
-            auto &index = tab_.indexes[id];
-            std::unique_ptr<char[]> key(new char[index.col_tot_len]);
-            int offset = 0;
-
-            // 构造索引键：拼接索引涉及的所有列
-            for (int i = 0; i < index.col_num; ++i)
-            {
-                // 找到索引列在表中的位置，然后获取其在记录中的偏移量
-                int col_index = -1;
-                for (size_t j = 0; j < tab_.cols.size(); ++j)
-                {
-                    if (tab_.cols[j].name == index.cols[i].name)
-                    {
-                        col_index = j;
-                        break;
-                    }
-                }
-
-                if (col_index != -1)
-                {
-                    memcpy(key.get() + offset, rec.data + tab_.cols[col_index].offset, index.cols[i].len);
-                }
-                offset += index.cols[i].len;
-            }
-
-            try
-            {
-                // 插入索引条目
-                auto ih = get_index_handle(ix_manager_->get_index_name(tab_name, index.cols));
-                ih->insert_entry(key.get(), rid, context->txn_, true);
-            }
-            catch (IndexEntryAlreadyExistError &)
-            {
-            }
-        }
-
-        // 记录日志 (参考Next方法)
-        // InsertLogRecord log_record(context->txn_->get_transaction_id(), rec, rid, tab_name);
-        // context->log_mgr_->add_log_to_buffer(&log_record);
-    }
-
-    file.close();
-}
-// 完整的双缓冲CSV加载实现
-#include <vector>
-#include <string>
-#include <cstring>
-#include <algorithm>
-
-// 双缓冲方案主函数
-void SmManager::load_csv_data_double_buffer(std::string &file_name, std::string &tab_name, Context *context)
-{
-
-    const size_t BUFFER_SIZE = 1024 * 1024; // 1MB缓冲区
-
-    int fd = open(file_name.c_str(), O_RDONLY);
-    if (fd == -1)
-    {
-        throw RMDBError("Failed to open file: " + file_name);
-    }
-
-    // 双缓冲区
-    std::unique_ptr<char[]> buffer1(new char[BUFFER_SIZE + 1]); // +1 for null terminator
-    std::unique_ptr<char[]> buffer2(new char[BUFFER_SIZE + 1]);
-
-    char *read_buffer = buffer1.get();
-    char *process_buffer = buffer2.get();
-
-    auto tab_ = db_.get_table(tab_name);
-    auto fh_ = fhs_[tab_name].get();
-    TransactionManager *txn_mgr = context->txn_->get_txn_manager();
-
-    RmRecord rec(fh_->get_file_hdr().record_size);
-    int hidden_column_count = txn_mgr->get_hidden_column_count();
-
-    ssize_t bytes_read;
-    std::string leftover; // 处理跨缓冲区的行
-    bool first_chunk = true;
-    size_t total_records = 0;
-
-    // 预分配批处理容器以提高性能
-    std::vector<RmRecord> batch_records;
-    std::vector<Rid> batch_rids;
-    const size_t BATCH_SIZE = 500;
-    batch_records.reserve(BATCH_SIZE);
-    batch_rids.reserve(BATCH_SIZE);
-
-    std::cout << "开始加载CSV文件: " << file_name << std::endl;
-    auto start_time = std::chrono::high_resolution_clock::now();
-
-    while ((bytes_read = read(fd, read_buffer, BUFFER_SIZE)) > 0)
-    {
-        // 添加null终止符
-        read_buffer[bytes_read] = '\0';
-
-        // 交换缓冲区（这里是关键：一个读，一个处理）
-        std::swap(read_buffer, process_buffer);
-
-        // 处理当前缓冲区中的数据
-        size_t processed_records = process_buffer_chunk(
-            process_buffer, bytes_read, leftover, tab_,
-            hidden_column_count, context, first_chunk);
-
-        total_records += processed_records;
-        first_chunk = false;
-
-        // 每处理一定数量记录输出进度
-        if (total_records % 10000 == 0)
-        {
-            std::cout << "已处理记录数: " << total_records << std::endl;
-        }
-    }
-
-    // 处理剩余数据
-    if (!leftover.empty())
-    {
-        process_final_line(leftover, tab_, hidden_column_count, context);
-        total_records++;
-    }
-
-    auto end_time = std::chrono::high_resolution_clock::now();
-    auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
-
-    std::cout << "CSV加载完成！" << std::endl;
-    std::cout << "总记录数: " << total_records << std::endl;
-    std::cout << "耗时: " << duration.count() << " ms" << std::endl;
-    std::cout << "平均速度: " << (total_records * 1000.0 / duration.count()) << " 记录/秒" << std::endl;
-
-    close(fd);
-}
 
 // 处理缓冲区数据块
 size_t SmManager::process_buffer_chunk(char *buffer, size_t buffer_size,
@@ -1116,12 +903,10 @@ void SmManager::update_indexes_for_record(const RmRecord &rec, const Rid &rid,
 void SmManager::load_csv_data_threaded(std::string &file_name, std::string &tab_name, Context *context)
 {
     const size_t BUFFER_SIZE = 1024 * 1024; // 1MB缓冲区
-    const size_t MAX_QUEUE_SIZE = 5;        // 最大队列长度，控制内存使用
 
     // 创建线程安全队列
     ThreadSafeQueue data_queue;
 
-    std::cout << "开始双线程加载CSV文件: " << file_name << std::endl;
     auto start_time = std::chrono::high_resolution_clock::now();
 
     // 启动读取线程
@@ -1149,8 +934,7 @@ void SmManager::load_csv_data_threaded(std::string &file_name, std::string &tab_
     auto end_time = std::chrono::high_resolution_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
 
-    std::cout << "双线程CSV加载完成！" << std::endl;
-    std::cout << "耗时: " << duration.count() << " ms" << std::endl;
+    // std::cout << "耗时: " << duration.count() << " ms" << std::endl;
 }
 
 void SmManager::reader_thread_func(const std::string &file_name, ThreadSafeQueue &queue, const size_t buffer_size)
@@ -1165,8 +949,6 @@ void SmManager::reader_thread_func(const std::string &file_name, ThreadSafeQueue
     std::unique_ptr<char[]> read_buffer(new char[buffer_size]);
     ssize_t bytes_read;
     size_t total_read = 0;
-
-    std::cout << "[读取线程] 开始读取文件..." << std::endl;
 
     while ((bytes_read = read(fd, read_buffer.get(), buffer_size)) > 0)
     {
@@ -1194,13 +976,11 @@ void SmManager::reader_thread_func(const std::string &file_name, ThreadSafeQueue
     queue.set_finished();
 
     close(fd);
-    std::cout << "[读取线程] 文件读取完成，总计: " << total_read << " 字节" << std::endl;
 }
 
 void SmManager::processor_thread_func(ThreadSafeQueue &queue, const std::string &tab_name, Context *context)
 {
     auto tab_ = db_.get_table(tab_name);
-    auto fh_ = fhs_[tab_name].get();
     TransactionManager *txn_mgr = context->txn_->get_txn_manager();
     int hidden_column_count = txn_mgr->get_hidden_column_count();
 
@@ -1208,7 +988,7 @@ void SmManager::processor_thread_func(ThreadSafeQueue &queue, const std::string 
     bool first_chunk = true;
     size_t total_records = 0;
 
-    std::cout << "[处理线程] 开始处理数据..." << std::endl;
+    // std::cout << "[处理线程] 开始处理数据..." << std::endl;
 
     while (true)
     {
@@ -1232,12 +1012,6 @@ void SmManager::processor_thread_func(ThreadSafeQueue &queue, const std::string 
 
         total_records += processed_records;
         first_chunk = false;
-
-        // 每处理一定数量记录输出进度
-        if (total_records % 5000 == 0)
-        {
-            std::cout << "[处理线程] 已处理记录数: " << total_records << std::endl;
-        }
     }
 
     // 处理剩余数据
@@ -1254,7 +1028,7 @@ void SmManager::processor_thread_func(ThreadSafeQueue &queue, const std::string 
         }
     }
 
-    std::cout << "[处理线程] 数据处理完成，总记录数: " << total_records << std::endl;
+    // std::cout << "[处理线程] 数据处理完成，总记录数: " << total_records << std::endl;
 }
 
 // 线程安全版本的缓冲区处理函数
@@ -1360,8 +1134,6 @@ void SmManager::process_csv_line_threaded(const std::string &line, const TabMeta
         fh = it->second;
     }
 
-    TransactionManager *txn_mgr = context->txn_->get_txn_manager();
-
     // 创建记录缓冲区
     RmRecord rec(fh->get_file_hdr().record_size);
 
@@ -1401,7 +1173,7 @@ void SmManager::process_csv_line_threaded(const std::string &line, const TabMeta
             }
             case ColType::TYPE_STRING:
             {
-                size_t copy_len = std::min(field_value.length(), static_cast<size_t>(col.len));
+                int copy_len = std::min(field_value.length(), static_cast<size_t>(col.len));
                 std::memcpy(rec.data + col.offset, field_value.c_str(), copy_len);
                 if (copy_len < col.len)
                 {
@@ -1411,7 +1183,7 @@ void SmManager::process_csv_line_threaded(const std::string &line, const TabMeta
             }
             case ColType::TYPE_DATETIME:
             {
-                size_t copy_len = std::min(field_value.length(), static_cast<size_t>(col.len));
+                int copy_len = std::min(field_value.length(), static_cast<size_t>(col.len));
                 std::memcpy(rec.data + col.offset, field_value.c_str(), copy_len);
                 if (copy_len < col.len)
                 {
@@ -1431,7 +1203,7 @@ void SmManager::process_csv_line_threaded(const std::string &line, const TabMeta
     }
 
     // 设置事务ID
-    txn_mgr->set_record_txn_id(rec.data, context->txn_, false);
+    // txn_mgr->set_record_txn_id(rec.data, context->txn_, false);
 
     // 插入记录到文件（这里需要线程安全）
     Rid rid = fh->insert_record(rec.data, context);

@@ -191,8 +191,6 @@ public:
     void drop_index(const std::string &tab_name, const std::vector<ColMeta> &col_names, Context *context);
     void show_index(const std::string &tab_name, Context *context);
 
-    void load_csv_data(std::string &file_name, std::string &tab_name, Context *context);
-    void load_csv_data_double_buffer(std::string &file_name, std::string &tab_name, Context *context);
     size_t process_buffer_chunk(char *buffer, size_t buffer_size,
                                 std::string &leftover, const TabMeta &tab,
                                 int hidden_column_count, Context *context,
