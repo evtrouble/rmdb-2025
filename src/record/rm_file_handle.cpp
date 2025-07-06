@@ -28,6 +28,7 @@ void RmFileHandle::TruncateVersionChain(Rid rid, timestamp_t watermark, Transact
         rm_manager_->buffer_pool_manager_->unpin_page(page_handle.page->get_page_id(), false);
         if(txn_manager->need_clean(record_txn, watermark)) {
             // 需要查找版本链，让上层处理
+            txn_manager->set_rid(data, Rid{.page_no = -1});
             break;
         }
     }
@@ -85,7 +86,6 @@ std::unique_ptr<RmRecord> RmFileHandle::GetVisibleRecord(const Rid &rid, Transac
     }
 
     Rid history_rid = txn_manager->get_rid(data);
-    lock.unlock();
     rm_manager_->buffer_pool_manager_->unpin_page(page_handle.page->get_page_id(), false);
     return GetHistoryVisibleRecord(history_rid, current_txn);
 }
@@ -136,10 +136,8 @@ std::vector<std::pair<std::unique_ptr<RmRecord>, int>> RmFileHandle::get_records
     RmPageHandle page_handle = fetch_page_handle(heap, page_no);
     std::shared_lock lock(page_handle.page->latch_);
     std::vector<std::pair<std::unique_ptr<RmRecord>, int>> records;
-    std::vector<Rid> rids;
     int slot_no = -1;
     records.reserve(get_num_records_per_page()); // 预分配空间，避免多次扩容
-    rids.reserve(get_num_records_per_page());
     TransactionManager *txn_manager = context->txn_->get_txn_manager();
 
     while(true)
@@ -159,8 +157,8 @@ std::vector<std::pair<std::unique_ptr<RmRecord>, int>> RmFileHandle::get_records
         // 1. 检查是否需要查找版本链
         if(txn_manager->need_find_version_chain(record_txn, context->txn_)) {
             // 需要查找版本链，让上层处理
-            records.emplace_back(std::make_pair(nullptr, slot_no));
-            rids.emplace_back(txn_manager->get_rid(data));
+            Rid rid = txn_manager->get_rid(data);
+            records.emplace_back(std::make_pair(GetHistoryVisibleRecord(rid, context->txn_), slot_no));
             continue;
         }
         
@@ -175,20 +173,11 @@ std::vector<std::pair<std::unique_ptr<RmRecord>, int>> RmFileHandle::get_records
         auto record = std::make_unique<RmRecord>(heap.file_hdr_.record_size);
         memcpy(record->data, data, heap.file_hdr_.record_size);
         records.emplace_back(std::make_pair(std::move(record), slot_no));
-        rids.emplace_back(Rid{});
     }
 
     lock.unlock();
     rm_manager_->buffer_pool_manager_->unpin_page({heap.fd_, page_no}, false);
-    assert(records.size() == rids.size());
-    for (size_t id = 0; id < records.size(); id++)
-    {
-        auto &record = records[id].first;
-        if (record == nullptr)
-        {
-            record = GetHistoryVisibleRecord(rids[id], context->txn_);
-        }
-    }
+
     records.erase(std::remove_if(records.begin(), records.end(), [&](const auto &a)
                                  { return a.first == nullptr; }),
                   records.end());
@@ -649,6 +638,7 @@ void RmFileHandle::clean_page(int page_no, TransactionManager* txn_mgr, timestam
             Transaction *record_txn = txn_mgr->get_or_create_transaction(txn_id);
             rid = txn_mgr->get_rid(data);
             if(txn_mgr->need_clean(record_txn, watermark)) {
+                txn_mgr->set_rid(data, Rid{.page_no = -1});
                 DeleteVersionChain(rid, watermark, txn_mgr);
                 if(txn_mgr->is_deleted(txn_id))
                     to_delete.emplace_back(std::make_pair(record_txn, slot_no));
