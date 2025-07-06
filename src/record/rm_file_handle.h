@@ -171,7 +171,5 @@ private:
     Rid insert_record(char *buf, Context *context, FileHdr &hdr);
     void TruncateVersionChain(Rid rid, timestamp_t watermark, TransactionManager *txn_manager);
     void DeleteVersionChain(Rid rid, timestamp_t watermark, TransactionManager *txn_manager);
-    void DeleteVersionChainInPage(Rid start_rid, RmPageHandle &page_handle,
-                                  timestamp_t watermark, TransactionManager *txn_manager);
     void release_page_handle(FileHdr &hdr, RmPageHandle &page_handle);
 };
