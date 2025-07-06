@@ -18,33 +18,36 @@ Rid RmFileHandle::UpdateUndoLink(char *buf, Context *context)
 
 void RmFileHandle::TruncateVersionChain(Rid rid, timestamp_t watermark, TransactionManager *txn_manager)
 {
-    // 用于锁接力的变量 - 使用optional
     std::optional<RmPageHandle> current_page_handle;
     std::unique_ptr<std::shared_lock<std::shared_mutex>> current_lock;
+    int current_page_no = -1;
 
     while (rid.is_vaild())
     {
-        // 1. 获取下一个版本所在的页面句柄和锁
-        RmPageHandle next_page_handle = fetch_page_handle(history, rid.page_no);
-        auto next_lock = std::make_unique<std::shared_lock<std::shared_mutex>>(next_page_handle.page->latch_);
-
-        // 2. 释放前一个页面的锁（锁接力）
-        if (current_page_handle.has_value())
+        // 检查是否需要切换页面
+        if (current_page_no != rid.page_no)
         {
-            current_lock.reset();
-            rm_manager_->buffer_pool_manager_->unpin_page(current_page_handle->page->get_page_id(), false);
+            // 需要切换到新页面
+            RmPageHandle next_page_handle = fetch_page_handle(history, rid.page_no);
+            auto next_lock = std::make_unique<std::shared_lock<std::shared_mutex>>(next_page_handle.page->latch_);
+
+            // 释放前一个页面的锁
+            if (current_page_handle.has_value())
+            {
+                current_lock.reset();
+                rm_manager_->buffer_pool_manager_->unpin_page(current_page_handle->page->get_page_id(), false);
+            }
+
+            current_page_handle = std::move(next_page_handle);
+            current_lock = std::move(next_lock);
+            current_page_no = rid.page_no;
         }
 
-        // 3. 更新当前页面信息
-        current_page_handle = std::move(next_page_handle);
-        current_lock = std::move(next_lock);
-
-        // 4. 处理当前版本
         char *data = current_page_handle->get_slot(rid.slot_no);
         txn_id_t txn_id = txn_manager->get_record_txn_id(data);
         Transaction *record_txn = txn_manager->get_or_create_transaction(txn_id);
 
-        // 获取下一个版本RID（在检查是否需要清理之前）
+        // 获取下一个版本RID
         Rid next_rid = txn_manager->get_rid(data);
 
         if (txn_manager->need_clean(record_txn, watermark))
@@ -52,21 +55,20 @@ void RmFileHandle::TruncateVersionChain(Rid rid, timestamp_t watermark, Transact
             // 需要清理，断开版本链
             txn_manager->set_rid(data, Rid{.page_no = -1});
 
-            // 释放当前页面锁，然后调用删除函数
+            // 释放当前页面锁
             current_lock.reset();
             rm_manager_->buffer_pool_manager_->unpin_page(current_page_handle->page->get_page_id(), false);
-            current_page_handle.reset(); // 清空optional
+            current_page_handle.reset();
+            current_page_no = -1;
 
             // 删除剩余的版本链
             DeleteVersionChain(next_rid, watermark, txn_manager);
             break;
         }
 
-        // 继续遍历下一个版本
         rid = next_rid;
     }
 
-    // 释放最后一个页面的锁
     if (current_page_handle.has_value())
     {
         current_lock.reset();
@@ -75,52 +77,51 @@ void RmFileHandle::TruncateVersionChain(Rid rid, timestamp_t watermark, Transact
 }
 void RmFileHandle::DeleteVersionChain(Rid rid, timestamp_t watermark, TransactionManager *txn_manager)
 {
-    // 用于锁接力的变量 - 使用optional
     std::optional<RmPageHandle> current_page_handle;
     std::unique_ptr<std::lock_guard<std::shared_mutex>> current_lock;
+    int current_page_no = -1;
 
     while (rid.is_vaild())
     {
-        // 1. 获取下一个版本所在的页面句柄和写锁
-        RmPageHandle next_page_handle = fetch_page_handle(history, rid.page_no);
-        auto next_lock = std::make_unique<std::lock_guard<std::shared_mutex>>(next_page_handle.page->latch_);
-
-        // 2. 释放前一个页面的锁（锁接力）
-        if (current_page_handle.has_value())
+        // 检查是否需要切换页面
+        if (current_page_no != rid.page_no)
         {
-            current_lock.reset();
-            rm_manager_->buffer_pool_manager_->unpin_page(current_page_handle->page->get_page_id(), true);
+            // 需要切换到新页面
+            RmPageHandle next_page_handle = fetch_page_handle(history, rid.page_no);
+            auto next_lock = std::make_unique<std::lock_guard<std::shared_mutex>>(next_page_handle.page->latch_);
+
+            // 释放前一个页面的锁
+            if (current_page_handle.has_value())
+            {
+                current_lock.reset();
+                rm_manager_->buffer_pool_manager_->unpin_page(current_page_handle->page->get_page_id(), true);
+            }
+
+            current_page_handle = std::move(next_page_handle);
+            current_lock = std::move(next_lock);
+            current_page_no = rid.page_no;
         }
 
-        // 3. 更新当前页面信息
-        current_page_handle = std::move(next_page_handle);
-        current_lock = std::move(next_lock);
-
-        // 4. 处理当前版本的删除
         char *data = current_page_handle->get_slot(rid.slot_no);
         txn_id_t txn_id = txn_manager->get_record_txn_id(data);
         Transaction *record_txn = txn_manager->get_or_create_transaction(txn_id);
 
-        // 获取下一个版本RID（在删除当前记录之前）
+        // 获取下一个版本RID
         Rid next_rid = txn_manager->get_rid(data);
 
         // 删除当前记录
         Bitmap::reset(current_page_handle->bitmap, rid.slot_no);
         --current_page_handle->page_hdr->num_records;
 
-        // 检查是否需要释放页面
         if (current_page_handle->page_hdr->num_records == get_num_records_per_page() - 1)
         {
             release_page_handle(history, *current_page_handle);
         }
 
         record_txn->release();
-
-        // 继续处理下一个版本
         rid = next_rid;
     }
 
-    // 释放最后一个页面的锁
     if (current_page_handle.has_value())
     {
         current_lock.reset();
@@ -168,26 +169,35 @@ std::unique_ptr<RmRecord> RmFileHandle::GetHistoryVisibleRecord(Rid &history_rid
 {
     TransactionManager *txn_manager = current_txn->get_txn_manager();
 
-    // 用于锁接力的变量 - 使用optional避免默认构造函数问题
+    // 用于锁接力的变量
     std::optional<RmPageHandle> current_page_handle;
     std::unique_ptr<std::shared_lock<std::shared_mutex>> current_lock;
+    int current_page_no = -1; // 跟踪当前页面号
 
     while (history_rid.is_vaild())
     {
-        // 1. 获取下一个版本所在的页面句柄和锁
-        RmPageHandle next_page_handle = fetch_page_handle(history, history_rid.page_no);
-        auto next_lock = std::make_unique<std::shared_lock<std::shared_mutex>>(next_page_handle.page->latch_);
-
-        // 2. 释放前一个页面的锁（锁接力）
-        if (current_page_handle.has_value())
+        // 检查是否需要切换页面
+        if (current_page_no != history_rid.page_no)
         {
-            current_lock.reset(); // 释放锁
-            rm_manager_->buffer_pool_manager_->unpin_page(current_page_handle->page->get_page_id(), false);
-        }
+            // 需要切换到新页面，进行锁接力
 
-        // 3. 更新当前页面信息
-        current_page_handle = std::move(next_page_handle);
-        current_lock = std::move(next_lock);
+            // 1. 获取新页面的句柄和锁
+            RmPageHandle next_page_handle = fetch_page_handle(history, history_rid.page_no);
+            auto next_lock = std::make_unique<std::shared_lock<std::shared_mutex>>(next_page_handle.page->latch_);
+
+            // 2. 释放前一个页面的锁（锁接力）
+            if (current_page_handle.has_value())
+            {
+                current_lock.reset(); // 释放旧页面的锁
+                rm_manager_->buffer_pool_manager_->unpin_page(current_page_handle->page->get_page_id(), false);
+            }
+
+            // 3. 更新当前页面信息
+            current_page_handle = std::move(next_page_handle);
+            current_lock = std::move(next_lock);
+            current_page_no = history_rid.page_no;
+        }
+        // 如果在同一页面，继续使用当前的锁和页面句柄，无需锁接力
 
         // 4. 处理当前版本的记录
         char *data = current_page_handle->get_slot(history_rid.slot_no);
@@ -215,7 +225,7 @@ std::unique_ptr<RmRecord> RmFileHandle::GetHistoryVisibleRecord(Rid &history_rid
             return record;
         }
 
-        // 5. 获取下一个版本的RID（在释放锁之前）
+        // 5. 获取下一个版本的RID
         history_rid = txn_manager->get_rid(data);
     }
 
