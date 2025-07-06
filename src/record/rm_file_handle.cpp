@@ -21,13 +21,12 @@ void RmFileHandle::TruncateVersionChain(Rid rid, timestamp_t watermark, Transact
     while (rid.is_vaild())
     {
         RmPageHandle page_handle = fetch_page_handle(history, rid.page_no);
-        std::unique_lock lock(page_handle.page->latch_);
         Rid next_rid = rid;
+        std::unique_lock lock(page_handle.page->latch_);
         while (next_rid.page_no == rid.page_no) {
             char* data = page_handle.get_slot(next_rid.slot_no);
             txn_id_t txn_id = txn_manager->get_record_txn_id(data);
             Transaction* record_txn = txn_manager->get_or_create_transaction(txn_id);
-            next_rid = txn_manager->get_rid(data);
             if(!find) {
                 Bitmap::reset(page_handle.bitmap, next_rid.slot_no);
                 next_rid = txn_manager->get_rid(data);
@@ -38,16 +37,14 @@ void RmFileHandle::TruncateVersionChain(Rid rid, timestamp_t watermark, Transact
                 record_txn->release();
             } else if(txn_manager->need_clean(record_txn, watermark)) {
                 // 需要查找版本链，让上层处理
+                next_rid = txn_manager->get_rid(data);
                 txn_manager->set_rid(data, Rid{.page_no = -1});
                 find = false;
-                break;
             }
         }
         rid = next_rid;
         rm_manager_->buffer_pool_manager_->unpin_page(page_handle.page->get_page_id(), !find);
     }
-
-    DeleteVersionChain(rid, watermark, txn_manager);
 }
 
 void RmFileHandle::DeleteVersionChain(Rid rid, timestamp_t watermark, TransactionManager* txn_manager)
