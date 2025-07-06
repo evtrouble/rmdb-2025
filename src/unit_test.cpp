@@ -16,7 +16,6 @@ See the Mulan PSL v2 for more details. */
 #include "storage/buffer_pool_manager.h"
 
 #undef private
-
 #include <algorithm>
 #include <cassert>
 #include <cstdio>

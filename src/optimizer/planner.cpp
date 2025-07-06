@@ -645,7 +645,7 @@ std::unordered_map<std::string, size_t> calculate_table_cardinalities(const std:
                 {
                     throw TableNotFoundError("Empty table name");
                 }
-                sm_manager_->fhs_.emplace(table, sm_manager_->get_rm_manager()->open_file(table));
+                sm_manager_->fhs_.emplace(table, sm_manager_->get_rm_manager()->open_file_u(table));
             }
             const auto &file_handle = sm_manager_->fhs_.at(table);
             if (!file_handle)

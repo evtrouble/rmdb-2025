@@ -119,7 +119,7 @@ void SmManager::open_db(const std::string &db_name)
     // 打开所有表和索引文件
     for (auto &[tab_name, tab_meta] : db_.tabs_)
     {
-        fhs_.emplace(tab_name, rm_manager_->open_file(tab_name));
+        fhs_.emplace(tab_name, rm_manager_->open_file_u(tab_name));
         for (auto &index : tab_meta.indexes)
         {
             ihs_.emplace(ix_manager_->get_index_name(tab_name, index.cols),
@@ -299,7 +299,7 @@ void SmManager::create_table(const std::string &tab_name, const std::vector<ColD
 
     {
         std::lock_guard lock(fhs_latch_);
-        fhs_.emplace(tab_name, rm_manager_->open_file(tab_name));
+        fhs_.emplace(tab_name, rm_manager_->open_file_u(tab_name));
     }
     db_.tabs_.emplace(std::move(tab_name), std::move(tab));
 

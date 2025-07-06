@@ -15,6 +15,7 @@ See the Mulan PSL v2 for more details. */
 
 #include "bitmap.h"
 #include "rm_defs.h"
+#include "rm_file_handle.h"
 
 class RmFileHandle;
 
@@ -22,6 +23,7 @@ class RmFileHandle;
 class RmManager
 {
     friend class RmFileHandle;
+
 private:
     DiskManager *disk_manager_;
     BufferPoolManager *buffer_pool_manager_;
@@ -72,10 +74,11 @@ public:
      * @param {string&} filename 要打开的文件名称
      * @return {unique_ptr<RmFileHandle>} 文件句柄的指针
      */
-    std::shared_ptr<RmFileHandle> open_file(const std::string &filename);
+    std::shared_ptr<RmFileHandle> open_file_u(const std::string &filename);
     /**
      * @description: 关闭表的数据文件
      * @param {RmFileHandle*} file_handle 要关闭文件的句柄
      */
     void close_file(const RmFileHandle *file_handle, bool flush = true);
+    std::unique_ptr<RmFileHandle> open_file(const std::string &filename);
 };
