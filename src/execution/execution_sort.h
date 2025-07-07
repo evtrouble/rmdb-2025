@@ -183,7 +183,7 @@ public:
                 const std::vector<TabCol> &sel_cols,
                 const std::vector<bool> &is_desc_orders, 
                 int limit, Context *context, 
-                size_t block_size = 2*1024*1024)
+                size_t block_size = 4*1024*1024*1024)
         : AbstractExecutor(context), 
           prev_(std::move(prev)), 
           is_desc_orders_(is_desc_orders), 
