@@ -598,7 +598,7 @@ std::shared_ptr<Query> Planner::logical_optimization(std::shared_ptr<Query> quer
 
 std::shared_ptr<Plan> Planner::physical_optimization(std::shared_ptr<Query> query, Context *context)
 {
-    column_requirements_ = analyze_column_requirements(query, context);
+    analyze_column_requirements(query, context, column_requirements_);
     // 生成基本的查询计划
     std::shared_ptr<Plan> plan = make_one_rel(query, context);
 
@@ -1167,14 +1167,17 @@ std::shared_ptr<Plan> Planner::do_planner(std::shared_ptr<Query> query, Context 
     return nullptr;
 }
 
-QueryColumnRequirement Planner::analyze_column_requirements(std::shared_ptr<Query> query, Context *context)
+void Planner::analyze_column_requirements(std::shared_ptr<Query> query, Context *context, QueryColumnRequirement &requirements)
 {
-    QueryColumnRequirement requirements;
-    // 如果不是SELECT语句，返回空的需求
+    // 清空输入的requirements（如果需要）
+    requirements = QueryColumnRequirement{};
+
+    // 如果不是SELECT语句，直接返回
     if (!query || !query->parse || query->parse->Nodetype() != ast::TreeNodeType::SelectStmt)
     {
-        return requirements;
+        return;
     }
+
     auto select_stmt = std::static_pointer_cast<ast::SelectStmt>(query->parse);
 
     requirements.select_cols.insert(query->cols.begin(), query->cols.end());
@@ -1182,10 +1185,7 @@ QueryColumnRequirement Planner::analyze_column_requirements(std::shared_ptr<Quer
     // 2. 分析JOIN条件中需要的列
     for (const auto &cond : query->join_conds)
     {
-        // 处理左侧列
         requirements.join_cols.emplace(cond.lhs_col);
-
-        // 处理右侧列
         requirements.join_cols.emplace(cond.rhs_col);
     }
 
@@ -1201,18 +1201,15 @@ QueryColumnRequirement Planner::analyze_column_requirements(std::shared_ptr<Quer
     // 4. 分析GROUP BY子句中需要的列
     if (select_stmt->has_groupby)
     {
-        requirements.groupby_cols.insert(query->groupby.begin(),
-                                         query->groupby.end());
+        requirements.groupby_cols.insert(query->groupby.begin(), query->groupby.end());
     }
 
     // 5. 分析HAVING子句中需要的列
     for (const auto &cond : query->having_conds)
     {
-        // 处理左侧列
         requirements.having_cols.insert(cond.lhs_col);
         if (!cond.is_rhs_val)
         {
-            // 处理右侧列
             requirements.having_cols.insert(cond.rhs_col);
         }
     }
@@ -1229,8 +1226,6 @@ QueryColumnRequirement Planner::analyze_column_requirements(std::shared_ptr<Quer
 
     // 合并所有中间分析数据到最终结果
     requirements.calculate_layered_requirements();
-
-    return requirements;
 }
 
 std::vector<TabCol> Planner::get_table_all_cols(const std::string &table_name, std::vector<TabCol> &table_cols, Context *context)

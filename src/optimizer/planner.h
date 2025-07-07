@@ -80,6 +80,13 @@ struct QueryColumnRequirement
         return in_where && !in_select && !in_join && !in_groupby && !in_having && !in_orderby;
     }
     void calculate_layered_requirements();
+    QueryColumnRequirement(const QueryColumnRequirement &) = delete;
+    QueryColumnRequirement &operator=(const QueryColumnRequirement &) = delete;
+
+    // 启用移动构造和移动赋值
+    QueryColumnRequirement() = default;
+    QueryColumnRequirement(QueryColumnRequirement &&) = default;
+    QueryColumnRequirement &operator=(QueryColumnRequirement &&) = default;
 };
 class Planner
 {
@@ -117,7 +124,7 @@ private:
     QueryColumnRequirement column_requirements_;
 
     // 列需求分析函数
-    QueryColumnRequirement analyze_column_requirements(std::shared_ptr<Query> query, Context *context);
+    void analyze_column_requirements(std::shared_ptr<Query> query, Context *context, QueryColumnRequirement &requirements);
 
     // 优化器辅助函数
     bool is_single_table_condition(const Condition &cond)
