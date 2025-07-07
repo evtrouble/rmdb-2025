@@ -824,7 +824,7 @@ std::shared_ptr<Plan> Planner::make_one_rel(std::shared_ptr<Query> query, Contex
                 {
                     // 如果已经有其他连接，将SEMI JOIN与现有计划合并
                     current_plan = std::make_shared<JoinPlan>(
-                        enable_nestedloop_join ? T_NestLoop : T_SortMerge,
+                        T_SortMerge,
                         std::move(current_plan),
                         std::move(semi_join_plan),
                         std::vector<Condition>());
@@ -905,7 +905,7 @@ std::shared_ptr<Plan> Planner::make_one_rel(std::shared_ptr<Query> query, Contex
         }
 
         auto table_join_plan = create_ordered_join(
-            enable_nestedloop_join ? T_NestLoop : T_SortMerge,
+            T_SortMerge,
             unused_table_plans[min_i],
             unused_table_plans[min_j],
             join_conds);
@@ -956,7 +956,7 @@ std::shared_ptr<Plan> Planner::make_one_rel(std::shared_ptr<Query> query, Contex
 
             // 添加选中的表
             table_join_plan = create_ordered_join(
-                enable_nestedloop_join ? T_NestLoop : T_SortMerge,
+                T_SortMerge,
                 table_join_plan,
                 unused_table_plans[best_idx],
                 best_conds);
@@ -969,7 +969,7 @@ std::shared_ptr<Plan> Planner::make_one_rel(std::shared_ptr<Query> query, Contex
         if (current_plan)
         {
             current_plan = create_ordered_join(
-                enable_nestedloop_join ? T_NestLoop : T_SortMerge,
+                T_SortMerge,
                 current_plan,
                 table_join_plan,
                 std::vector<Condition>());
@@ -985,7 +985,7 @@ std::shared_ptr<Plan> Planner::make_one_rel(std::shared_ptr<Query> query, Contex
         if (current_plan)
         {
             current_plan = create_ordered_join(
-                enable_nestedloop_join ? T_NestLoop : T_SortMerge,
+                T_SortMerge,
                 current_plan,
                 unused_table_plans[0],
                 std::vector<Condition>());
