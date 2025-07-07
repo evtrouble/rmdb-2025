@@ -43,8 +43,8 @@ public:
         {
             throw InvalidRecordSizeError(record_size);
         }
-        disk_manager_->create_file(filename);
-        int fd = disk_manager_->open_file(filename);
+        disk_manager_->create_file_u(filename);
+        int fd = disk_manager_->open_file_u(filename);
 
         // 初始化file header
         RmFileHdr file_hdr{};
@@ -59,14 +59,14 @@ public:
         // 将file header写入磁盘文件（名为file name，文件描述符为fd）中的第0页
         // head page直接写入磁盘，没有经过缓冲区的NewPage，那么也就不需要FlushPage
         disk_manager_->write_page_u(fd, RM_FILE_HDR_PAGE, (char *)&file_hdr, sizeof(file_hdr));
-        disk_manager_->close_file(fd);
+        disk_manager_->close_file_u(fd);
     }
 
     /**
      * @description: 删除表的数据文件
      * @param {string&} filename 要删除的文件名称
      */
-    void destroy_file(const std::string &filename) { disk_manager_->destroy_file(filename); }
+    void destroy_file(const std::string &filename) { disk_manager_->destroy_file_u(filename); }
 
     // 注意这里打开文件，创建并返回了record file handle的指针
     /**

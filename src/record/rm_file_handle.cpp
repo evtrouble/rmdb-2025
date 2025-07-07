@@ -883,7 +883,7 @@ RmFileHandle::~RmFileHandle()
             std::string file_name = disk_manager_->get_file_name(fd_);
             // 如果文件被标记为已删除，则不需要写回file_hdr到磁盘
             rm_manager_->close_file_u(this, false);
-            disk_manager_->destroy_file(file_name);
+            disk_manager_->destroy_file_u(file_name);
         }
         else
             rm_manager_->close_file_u(this);

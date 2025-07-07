@@ -154,7 +154,7 @@ bool DiskManager::is_file(const std::string &path)
  * @return {*}
  * @param {string} &path
  */
-void DiskManager::create_file(const std::string &path)
+void DiskManager::create_file_u(const std::string &path)
 {
     // 调用open()函数，使用O_CREAT模式
     // 注意不能重复创建相同文件
@@ -175,7 +175,7 @@ void DiskManager::create_file(const std::string &path)
  * @description: 删除指定路径的文件
  * @param {string} &path 文件所在路径
  */
-void DiskManager::destroy_file(const std::string &path)
+void DiskManager::destroy_file_u(const std::string &path)
 {
     // 调用unlink()函数
     // 注意不能删除未关闭的文件
@@ -193,13 +193,52 @@ void DiskManager::destroy_file(const std::string &path)
     }
     ::unlink(path.c_str());
 }
+void DiskManager::destroy_file(const std::string &path)
+{
+    // Todo:
+    // 调用unlink()函数
+    // 注意不能删除未关闭的文件
 
+    // 检查文件是否在打开文件列表中
+    if (path2fd_.count(path) > 0)
+    {
+        throw FileNotClosedError(path);
+    }
+
+    // 删除文件
+    if (unlink(path.c_str()) < 0)
+    {
+        throw FileNotFoundError(path);
+    }
+}
+void DiskManager::create_file(const std::string &path)
+{
+    // Todo:
+    // 调用open()函数，使用O_CREAT模式
+    // 注意不能重复创建相同文件
+
+    // 检查文件是否已存在
+    if (is_file(path))
+    {
+        throw FileExistsError(path);
+    }
+
+    // 使用 O_CREAT 创建新文件，权限设置为 0644
+    int fd = open(path.c_str(), O_CREAT | O_RDWR, 0644);
+    if (fd < 0)
+    {
+        throw UnixError();
+    }
+
+    // 创建完后需要关闭文件
+    close(fd);
+}
 /**
  * @description: 打开指定路径文件
  * @return {int} 返回打开的文件的文件句柄
  * @param {string} &path 文件所在路径
  */
-int DiskManager::open_file(const std::string &path)
+int DiskManager::open_file_u(const std::string &path)
 {
     // 调用open()函数，使用O_RDWR模式
     // 注意不能重复打开相同文件，并且需要更新文件打开列表
@@ -219,12 +258,37 @@ int DiskManager::open_file(const std::string &path)
     }
     return fd;
 }
+int DiskManager::open_file(const std::string &path)
+{
+    // Todo:
+    // 调用open()函数，使用O_RDWR模式
+    // 注意不能重复打开相同文件，并且需要更新文件打开列表
+
+    // 检查文件是否已打开
+    if (path2fd_.count(path) > 0)
+    {
+        throw FileNotClosedError(path);
+    }
+
+    // 打开文件
+    int fd = open(path.c_str(), O_RDWR);
+    if (fd < 0)
+    {
+        throw FileNotFoundError(path);
+    }
+
+    // 更新文件打开列表
+    path2fd_[path] = fd;
+    fd2path_[fd] = path;
+
+    return fd;
+}
 
 /**
  * @description:用于关闭指定路径文件
  * @param {int} fd 打开的文件的文件句柄
  */
-void DiskManager::close_file(int fd)
+void DiskManager::close_file_u(int fd)
 {
     // 调用close()函数
     // 注意不能关闭未打开的文件，并且需要更新文件打开列表
@@ -241,7 +305,29 @@ void DiskManager::close_file(int fd)
     lock.unlock();
     ::close(fd);
 }
+void DiskManager::close_file(int fd)
+{
+    // Todo:
+    // 调用close()函数
+    // 注意不能关闭未打开的文件，并且需要更新文件打开列表
 
+    // 检查文件是否在打开文件列表中
+    if (fd2path_.count(fd) == 0)
+    {
+        throw FileNotOpenError(fd);
+    }
+
+    // 关闭文件
+    if (close(fd) < 0)
+    {
+        throw UnixError();
+    }
+
+    // 从文件打开列表中移除
+    std::string path = fd2path_[fd];
+    fd2path_.erase(fd);
+    path2fd_.erase(path);
+}
 /**
  * @description: 获得文件的大小
  * @return {int} 文件的大小
@@ -280,7 +366,7 @@ int DiskManager::get_file_fd(const std::string &file_name)
     if (!path2fd_.count(file_name))
     {
         lock.unlock();
-        return open_file(file_name);
+        return open_file_u(file_name);
     }
     return path2fd_[file_name];
 }
@@ -299,7 +385,7 @@ int DiskManager::read_log(char *log_data, int size, int offset)
     {
         if (!is_file(LOG_FILE_NAME))
         {
-            create_file(LOG_FILE_NAME);
+            create_file_u(LOG_FILE_NAME);
         }
         read_log_fd_ = ::open(LOG_FILE_NAME.c_str(), O_RDWR);
         write_log_fd_ = read_log_fd_; // 读写日志文件使用同一个文件句柄
@@ -330,7 +416,7 @@ void DiskManager::write_log(char *log_data, int size)
     {
         if (!is_file(LOG_FILE_NAME))
         {
-            create_file(LOG_FILE_NAME);
+            create_file_u(LOG_FILE_NAME);
         }
         write_log_fd_ = ::open(LOG_FILE_NAME.c_str(), O_RDWR);
         read_log_fd_ = write_log_fd_; // 读写日志文件使用同一个文件句柄

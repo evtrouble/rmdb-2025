@@ -5,9 +5,9 @@ void IxManager::create_index(const std::string &filename, const std::vector<ColM
 {
     std::string ix_name = get_index_name(filename, index_cols);
     // Create index file
-    disk_manager_->create_file(ix_name);
+    disk_manager_->create_file_u(ix_name);
     // Open index file
-    int fd = disk_manager_->open_file(ix_name);
+    int fd = disk_manager_->open_file_u(ix_name);
 
     // Create file header and write to file
     // Theoretically we have: |page_hdr| + (|attr| + |rid|) * n <= PAGE_SIZE
@@ -78,33 +78,33 @@ void IxManager::create_index(const std::string &filename, const std::vector<ColM
     disk_manager_->set_fd2pageno(fd, IX_INIT_NUM_PAGES - 1); // DEBUG
 
     // Close index file
-    disk_manager_->close_file(fd);
+    disk_manager_->close_file_u(fd);
 }
 
 void IxManager::destroy_index(const std::string &filename, const std::vector<ColMeta> &index_cols)
 {
     std::string ix_name = get_index_name(filename, index_cols);
-    disk_manager_->destroy_file(ix_name);
+    disk_manager_->destroy_file_u(ix_name);
 }
 
 void IxManager::destroy_index(const std::string &filename, const std::vector<std::string> &index_cols)
 {
     std::string ix_name = get_index_name(filename, index_cols);
-    disk_manager_->destroy_file(ix_name);
+    disk_manager_->destroy_file_u(ix_name);
 }
 
 // 注意这里打开文件，创建并返回了index file handle的指针
 std::shared_ptr<IxIndexHandle> IxManager::open_index(const std::string &filename, const std::vector<ColMeta> &index_cols)
 {
     std::string ix_name = get_index_name(filename, index_cols);
-    int fd = disk_manager_->open_file(ix_name);
+    int fd = disk_manager_->open_file_u(ix_name);
     return std::make_shared<IxIndexHandle>(this, fd);
 }
 
 std::shared_ptr<IxIndexHandle> IxManager::open_index(const std::string &filename, const std::vector<std::string> &index_cols)
 {
     std::string ix_name = get_index_name(filename, index_cols);
-    int fd = disk_manager_->open_file(ix_name);
+    int fd = disk_manager_->open_file_u(ix_name);
     return std::make_shared<IxIndexHandle>(this, fd);
 }
 
@@ -119,5 +119,5 @@ void IxManager::close_index(const IxIndexHandle *ih, bool flush)
     }
     // 缓冲区的所有页刷到磁盘，注意这句话必须写在close_file前面
     buffer_pool_manager_->remove_all_pages(ih->fd_, flush);
-    disk_manager_->close_file(ih->fd_);
+    disk_manager_->close_file_u(ih->fd_);
 }

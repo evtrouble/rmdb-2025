@@ -55,6 +55,7 @@ public:
         /*文件操作*/
         bool is_file(const std::string &path);
 
+        void create_file_u(const std::string &path);
         void create_file(const std::string &path);
 
         inline void clear_log()
@@ -65,10 +66,13 @@ public:
                 }
         }
 
+        void destroy_file_u(const std::string &path);
         void destroy_file(const std::string &path);
 
+        int open_file_u(const std::string &path);
         int open_file(const std::string &path);
 
+        void close_file_u(int fd);
         void close_file(int fd);
 
         int get_file_size(const std::string &file_name);
@@ -89,7 +93,7 @@ public:
         {
                 if (!is_file(LOG_BAK_FILE_NAME))
                 {
-                        create_file(LOG_BAK_FILE_NAME);
+                        create_file_u(LOG_BAK_FILE_NAME);
                 }
                 write_log_fd_ = ::open(LOG_BAK_FILE_NAME.c_str(), O_RDWR);
         }

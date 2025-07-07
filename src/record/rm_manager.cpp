@@ -3,7 +3,7 @@
 
 std::shared_ptr<RmFileHandle> RmManager::open_file_u(const std::string &filename)
 {
-    int fd = disk_manager_->open_file(filename);
+    int fd = disk_manager_->open_file_u(filename);
     return std::make_shared<RmFileHandle>(this, fd);
 }
 
@@ -18,7 +18,7 @@ void RmManager::close_file_u(const RmFileHandle *file_handle, bool flush)
                                     sizeof(file_handle->file_hdr_));
     // 缓冲区的所有页刷到磁盘，注意这句话必须写在close_file前面
     buffer_pool_manager_->remove_all_pages(file_handle->fd_, flush);
-    disk_manager_->close_file(file_handle->fd_);
+    disk_manager_->close_file_u(file_handle->fd_);
 }
 void RmManager::close_file(const RmFileHandle *file_handle)
 {
@@ -30,6 +30,6 @@ void RmManager::close_file(const RmFileHandle *file_handle)
 }
 std::unique_ptr<RmFileHandle> RmManager::open_file(const std::string &filename)
 {
-    int fd = disk_manager_->open_file(filename);
+    int fd = disk_manager_->open_file_u(filename);
     return std::make_unique<RmFileHandle>(disk_manager_, buffer_pool_manager_, fd);
 }
