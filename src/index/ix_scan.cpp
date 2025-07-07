@@ -10,17 +10,21 @@ See the Mulan PSL v2 for more details. */
 
 #include "ix_scan.h"
 std::unique_ptr<RmRecord> IxScan::temp = nullptr;
-void IxScan::next() {
+void IxScan::next()
+{
     ++pos_;
-    if (pos_ >= node_.get_size()) {
+    if (pos_ >= node_.get_size())
+    {
         // 需要切换到下一个叶子节点
         next_batch();
     }
 }
 
-void IxScan::next_batch() {
+void IxScan::next_batch()
+{
     page_id_t next_leaf = node_.get_next_leaf();
-    if (next_leaf == IX_LEAF_HEADER_PAGE || max_pos_ < node_.get_size()) {
+    if (next_leaf == IX_LEAF_HEADER_PAGE || max_pos_ < node_.get_size())
+    {
         ih_->unlock_shared(node_);
         pos_ = max_pos_;
         return;
@@ -32,13 +36,15 @@ void IxScan::next_batch() {
     node_ = std::move(new_node);
     pos_ = 0;
     update_max_pos();
-    if(is_end()) {
+    if (is_end_u())
+    {
         ih_->unlock_shared(node_);
     }
 }
 
-std::vector<Rid> IxScan::rid_batch() const {
-    if(is_end())
+std::vector<Rid> IxScan::rid_batch() const
+{
+    if (is_end_u())
         return {};
     std::vector<Rid> batch;
     batch.resize(max_pos_ - pos_);
@@ -47,7 +53,8 @@ std::vector<Rid> IxScan::rid_batch() const {
 }
 
 // RecScan标准批量接口：IxScan不支持直接返回记录，抛异常或返回空
-std::vector<std::unique_ptr<RmRecord>> IxScan::record_batch() {
+std::vector<std::unique_ptr<RmRecord>> IxScan::record_batch()
+{
     // std::vector<std::unique_ptr<RmRecord>> batch;
     // int cur_pos = pos_;
     // int end_pos = close_ ? node_.upper_bound(max_key_.c_str()) : node_.lower_bound(max_key_.c_str());

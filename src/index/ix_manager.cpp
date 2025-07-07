@@ -43,7 +43,7 @@ void IxManager::create_index(const std::string &filename, const std::vector<ColM
     char *data = new char[fhdr->tot_len_];
     fhdr->serialize(data);
 
-    disk_manager_->write_page(fd, IX_FILE_HDR_PAGE, data, fhdr->tot_len_);
+    disk_manager_->write_page_u(fd, IX_FILE_HDR_PAGE, data, fhdr->tot_len_);
     delete[] data;
     delete fhdr;
 
@@ -59,7 +59,7 @@ void IxManager::create_index(const std::string &filename, const std::vector<ColM
             .is_leaf = true,
             .next_leaf = IX_INIT_ROOT_PAGE,
         };
-        disk_manager_->write_page(fd, IX_LEAF_HEADER_PAGE, page_buf, PAGE_SIZE);
+        disk_manager_->write_page_u(fd, IX_LEAF_HEADER_PAGE, page_buf, PAGE_SIZE);
     }
     // 注意root node页号为2，也标记为叶子结点，其后一个叶子指向leaf header
     // Create root node and write to file
@@ -72,7 +72,7 @@ void IxManager::create_index(const std::string &filename, const std::vector<ColM
             .is_leaf = true,
             .next_leaf = IX_LEAF_HEADER_PAGE};
         // Must write PAGE_SIZE here in case of future fetch_node()
-        disk_manager_->write_page(fd, IX_INIT_ROOT_PAGE, page_buf, PAGE_SIZE);
+        disk_manager_->write_page_u(fd, IX_INIT_ROOT_PAGE, page_buf, PAGE_SIZE);
     }
 
     disk_manager_->set_fd2pageno(fd, IX_INIT_NUM_PAGES - 1); // DEBUG
@@ -110,11 +110,11 @@ std::shared_ptr<IxIndexHandle> IxManager::open_index(const std::string &filename
 
 void IxManager::close_index(const IxIndexHandle *ih, bool flush)
 {
-    if(flush)
+    if (flush)
     {
         char *data = new char[ih->file_hdr_->tot_len_];
         ih->file_hdr_->serialize(data);
-        disk_manager_->write_page(ih->fd_, IX_FILE_HDR_PAGE, data, ih->file_hdr_->tot_len_);
+        disk_manager_->write_page_u(ih->fd_, IX_FILE_HDR_PAGE, data, ih->file_hdr_->tot_len_);
         delete[] data;
     }
     // 缓冲区的所有页刷到磁盘，注意这句话必须写在close_file前面

@@ -660,9 +660,9 @@ std::unordered_map<std::string, size_t> calculate_table_cardinalities(const std:
             // 遍历所有数据页来计算记录数
             for (size_t page_no = 1; page_no < num_pages; page_no++)
             {
-                auto page_handle = file_handle->fetch_page_handle(page_no);
+                auto page_handle = file_handle->fetch_page_handle_u(page_no);
                 num_records += page_handle.page_hdr->num_records;
-                sm_manager_->get_bpm()->unpin_page(page_handle.page->get_page_id(), false);
+                sm_manager_->get_bpm()->unpin_page_u(page_handle.page->get_page_id(), false);
             }
             table_cardinalities[table] = num_records;
         }

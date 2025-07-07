@@ -59,7 +59,7 @@ private:
 
     DiskManager *disk_manager_;
     BufferPoolManager *buffer_pool_manager_;
-
+    bool isUnitTest = false;
     struct CleaningProgress
     {
         int current_page{RM_FIRST_RECORD_PAGE};           // 当前清理到的页面编号
@@ -85,7 +85,7 @@ public:
     BufferPoolManager *get_buffer_pool_manager() const;
 
     /* 判断指定位置上是否已经存在一条记录，通过Bitmap来判断 */
-    inline bool is_record(const RmPageHandle &page_handle, const Rid &rid)
+    inline bool is_record_u(const RmPageHandle &page_handle, const Rid &rid)
     {
         return Bitmap::is_set(page_handle.bitmap, rid.slot_no); // page的slot_no位置上是否有record
     }
@@ -94,29 +94,36 @@ public:
         RmPageHandle page_handle = fetch_page_handle(rid.page_no);
         return Bitmap::is_set(page_handle.bitmap, rid.slot_no); // page的slot_no位置上是否有record
     }
-    std::unique_ptr<RmRecord> get_record(const Rid &rid, Context *context);
+    std::unique_ptr<RmRecord> get_record_u(const Rid &rid, Context *context);
     std::unique_ptr<RmRecord> get_record(const Rid &rid, Context *context) const;
 
     std::vector<std::pair<std::unique_ptr<RmRecord>, int>> get_records(int page_no, Context *context);
 
+    Rid insert_record_u(char *buf, Context *context);
+    void insert_record_u(const Rid &rid, char *buf);
     Rid insert_record(char *buf, Context *context);
-
     void insert_record(const Rid &rid, char *buf);
+
     void recovery_insert_record(const Rid &rid, char *buf);
 
+    void delete_record_u(const Rid &rid, Context *context);
     void delete_record(const Rid &rid, Context *context);
+
     void recovery_delete_record(const Rid &rid);
 
+    void update_record_u(const Rid &rid, char *buf, Context *context);
     void update_record(const Rid &rid, char *buf, Context *context);
+
     // void recovery_update_record(const Rid &rid);
 
     void abort_insert_record(const Rid &rid);
     void abort_delete_record(const Rid &rid, char *buf);
     void abort_update_record(const Rid &rid, char *buf);
 
+    RmPageHandle create_new_page_handle_u();
     RmPageHandle create_new_page_handle();
 
-    RmPageHandle fetch_page_handle(int page_no);
+    RmPageHandle fetch_page_handle_u(int page_no);
     RmPageHandle fetch_page_handle(int page_no) const;
 
     void ensure_file_size();
@@ -132,6 +139,7 @@ public:
     bool clean_pages(TransactionManager *txn_mgr, timestamp_t watermark);
 
 private:
+    RmPageHandle create_page_handle_u();
     RmPageHandle create_page_handle();
 
     void release_page_handle(RmPageHandle &page_handle);

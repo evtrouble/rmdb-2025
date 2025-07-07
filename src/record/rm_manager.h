@@ -25,7 +25,7 @@ class RmManager
     friend class RmFileHandle;
 
 private:
-    DiskManager *disk_manager_;
+    DiskManager *disk_manager_ = nullptr;
     BufferPoolManager *buffer_pool_manager_;
 
 public:
@@ -58,7 +58,7 @@ public:
 
         // 将file header写入磁盘文件（名为file name，文件描述符为fd）中的第0页
         // head page直接写入磁盘，没有经过缓冲区的NewPage，那么也就不需要FlushPage
-        disk_manager_->write_page(fd, RM_FILE_HDR_PAGE, (char *)&file_hdr, sizeof(file_hdr));
+        disk_manager_->write_page_u(fd, RM_FILE_HDR_PAGE, (char *)&file_hdr, sizeof(file_hdr));
         disk_manager_->close_file(fd);
     }
 
@@ -79,6 +79,8 @@ public:
      * @description: 关闭表的数据文件
      * @param {RmFileHandle*} file_handle 要关闭文件的句柄
      */
-    void close_file(const RmFileHandle *file_handle, bool flush = true);
+    void close_file_u(const RmFileHandle *file_handle, bool flush = true);
+    void close_file(const RmFileHandle *file_handle);
+
     std::unique_ptr<RmFileHandle> open_file(const std::string &filename);
 };

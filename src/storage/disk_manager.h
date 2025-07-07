@@ -35,8 +35,10 @@ public:
 
         ~DiskManager() = default;
 
+        void write_page_u(int fd, page_id_t page_no, const char *offset, int num_bytes);
         void write_page(int fd, page_id_t page_no, const char *offset, int num_bytes);
 
+        void read_page_u(int fd, page_id_t page_no, char *offset, int num_bytes);
         void read_page(int fd, page_id_t page_no, char *offset, int num_bytes);
 
         page_id_t allocate_page(int fd);
@@ -55,8 +57,10 @@ public:
 
         void create_file(const std::string &path);
 
-        inline void clear_log() {
-                if(read_log_fd_ != -1) {
+        inline void clear_log()
+        {
+                if (read_log_fd_ != -1)
+                {
                         ftruncate(read_log_fd_, 0);
                 }
         }
@@ -81,15 +85,17 @@ public:
         // void SetLogFd(int log_fd) { write_log_fd_ = log_fd; }
 
         // int GetLogFd() { return write_log_fd_; }
-        void create_new_log_file() {
-                if(!is_file(LOG_BAK_FILE_NAME))
+        void create_new_log_file()
+        {
+                if (!is_file(LOG_BAK_FILE_NAME))
                 {
                         create_file(LOG_BAK_FILE_NAME);
                 }
                 write_log_fd_ = ::open(LOG_BAK_FILE_NAME.c_str(), O_RDWR);
         }
 
-        void change_log_file() {
+        void change_log_file()
+        {
                 ::close(read_log_fd_);
                 ::unlink(LOG_FILE_NAME.c_str());
                 ::rename(LOG_BAK_FILE_NAME.c_str(), LOG_FILE_NAME.c_str());
@@ -123,9 +129,9 @@ private:
         // 文件打开列表，用于记录文件是否被打开
         std::unordered_map<std::string, int> path2fd_; //<Page文件磁盘路径,Page fd>哈希表
         std::unordered_map<int, std::string> fd2path_; //<Page fd,Page文件磁盘路径>哈希表
-        std::shared_mutex path2fd_mutex_; // 保护path2fd_和fd2path_的互斥锁
+        std::shared_mutex path2fd_mutex_;              // 保护path2fd_和fd2path_的互斥锁
 
-        int read_log_fd_ = -1;   // WAL日志文件的文件句柄，默认为-1，代表未打开日志文件
+        int read_log_fd_ = -1; // WAL日志文件的文件句柄，默认为-1，代表未打开日志文件
         int write_log_fd_ = -1;
         std::atomic<page_id_t> fd2pageno_[MAX_FD]{}; // 文件中已经分配的页面个数，初始值为0
 };

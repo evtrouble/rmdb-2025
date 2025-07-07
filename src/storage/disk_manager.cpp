@@ -29,17 +29,39 @@ DiskManager::DiskManager() : fd2pageno_{0}
  * @param {char} *offset 要写入磁盘的数据
  * @param {int} num_bytes 要写入磁盘的数据大小
  */
-void DiskManager::write_page(int fd, page_id_t page_no, const char *offset, int num_bytes)
+void DiskManager::write_page_u(int fd, page_id_t page_no, const char *offset, int num_bytes)
 {
     // 1.lseek()定位到文件头，通过(fd,page_no)可以定位指定页面及其在磁盘文件中的偏移量
     // 2.调用write()函数
     // 注意write返回值与num_bytes不等时 throw InternalError("DiskManager::write_page Error");
     ::lseek(fd, page_no * PAGE_SIZE, SEEK_SET);
-    if (::write(fd, offset, num_bytes) != num_bytes) {
+    if (::write(fd, offset, num_bytes) != num_bytes)
+    {
         throw InternalError("DiskManager::write_page Error");
     }
 }
+void DiskManager::write_page(int fd, page_id_t page_no, const char *offset, int num_bytes)
+{
+    // Todo:
+    // 1.lseek()定位到文件头，通过(fd,page_no)可以定位指定页面及其在磁盘文件中的偏移量
+    // 2.调用write()函数
+    // 注意write返回值与num_bytes不等时 throw InternalError("DiskManager::write_page Error");
+    // 计算文件偏移量：页号 * 页大小
+    size_t offset_in_file = static_cast<size_t>(page_no) * PAGE_SIZE;
 
+    // 定位到对应页面的起始位置
+    if (lseek(fd, offset_in_file, SEEK_SET) == -1)
+    {
+        throw UnixError();
+    }
+
+    // 写入数据
+    ssize_t bytes_written = write(fd, offset, num_bytes);
+    if (bytes_written != num_bytes)
+    {
+        throw InternalError("DiskManager::write_page Error");
+    }
+}
 /**
  * @description: 读取文件中指定编号的页面中的部分数据到内存中
  * @param {int} fd 磁盘文件的文件句柄
@@ -47,18 +69,35 @@ void DiskManager::write_page(int fd, page_id_t page_no, const char *offset, int 
  * @param {char} *offset 读取的内容写入到offset中
  * @param {int} num_bytes 读取的数据量大小
  */
-void DiskManager::read_page(int fd, page_id_t page_no, char *offset, int num_bytes)
+void DiskManager::read_page_u(int fd, page_id_t page_no, char *offset, int num_bytes)
 {
     // 1.lseek()定位到文件头，通过(fd,page_no)可以定位指定页面及其在磁盘文件中的偏移量
     // 2.调用read()函数
     // 注意read返回值与num_bytes不等时，throw InternalError("DiskManager::read_page Error");
     ::lseek(fd, page_no * PAGE_SIZE, SEEK_SET);
     // if (::read(fd, offset, num_bytes) != num_bytes) {
-    if (::read(fd, offset, num_bytes) < 0) {
+    if (::read(fd, offset, num_bytes) < 0)
+    {
         throw InternalError("DiskManager::read_page Error");
     }
 }
-
+void DiskManager::read_page(int fd, page_id_t page_no, char *offset, int num_bytes)
+{
+    // Todo:
+    // 1.lseek()定位到文件头，通过(fd,page_no)可以定位指定页面及其在磁盘文件中的偏移量
+    // 2.调用read()函数
+    // 注意read返回值与num_bytes不等时，throw InternalError("DiskManager::read_page Error");
+    size_t offset_in_file = static_cast<size_t>(page_no) * PAGE_SIZE;
+    if (lseek(fd, offset_in_file, SEEK_SET) == -1)
+    {
+        throw UnixError();
+    }
+    ssize_t bytes_read = read(fd, offset, num_bytes);
+    if (bytes_read != num_bytes)
+    {
+        throw InternalError("DiskManager::read_page Error");
+    }
+}
 /**
  * @description: 分配一个新的页号
  * @return {page_id_t} 分配的新页号
@@ -119,12 +158,14 @@ void DiskManager::create_file(const std::string &path)
 {
     // 调用open()函数，使用O_CREAT模式
     // 注意不能重复创建相同文件
-    if (is_file(path)) {
+    if (is_file(path))
+    {
         throw FileExistsError(path);
     }
 
     int fd = ::open(path.c_str(), O_CREAT | O_EXCL, 0600);
-    if (fd == -1) {
+    if (fd == -1)
+    {
         throw InternalError("file creates error");
     }
     ::close(fd);
@@ -138,13 +179,15 @@ void DiskManager::destroy_file(const std::string &path)
 {
     // 调用unlink()函数
     // 注意不能删除未关闭的文件
-    if (!is_file(path)) {
+    if (!is_file(path))
+    {
         throw FileNotFoundError(path);
     }
-    
+
     {
         std::shared_lock lock(path2fd_mutex_);
-        if (path2fd_.count(path)) {
+        if (path2fd_.count(path))
+        {
             throw FileNotClosedError(path);
         }
     }
@@ -160,7 +203,8 @@ int DiskManager::open_file(const std::string &path)
 {
     // 调用open()函数，使用O_RDWR模式
     // 注意不能重复打开相同文件，并且需要更新文件打开列表
-    if (!is_file(path)) {
+    if (!is_file(path))
+    {
         throw FileNotFoundError(path);
     }
 
@@ -186,7 +230,8 @@ void DiskManager::close_file(int fd)
     // 注意不能关闭未打开的文件，并且需要更新文件打开列表
     std::unique_lock lock(path2fd_mutex_);
     auto iter = fd2path_.find(fd);
-    if (iter == fd2path_.end()) {
+    if (iter == fd2path_.end())
+    {
         throw FileNotOpenError(fd);
     }
 
@@ -252,7 +297,7 @@ int DiskManager::read_log(char *log_data, int size, int offset)
     // read log file from the previous end
     if (read_log_fd_ == -1)
     {
-        if(!is_file(LOG_FILE_NAME))
+        if (!is_file(LOG_FILE_NAME))
         {
             create_file(LOG_FILE_NAME);
         }
@@ -283,7 +328,7 @@ void DiskManager::write_log(char *log_data, int size)
 {
     if (write_log_fd_ == -1)
     {
-        if(!is_file(LOG_FILE_NAME))
+        if (!is_file(LOG_FILE_NAME))
         {
             create_file(LOG_FILE_NAME);
         }
@@ -300,18 +345,21 @@ void DiskManager::write_log(char *log_data, int size)
     }
 }
 
-void DiskManager::ensure_file_size(int fd, page_id_t page_no) {
+void DiskManager::ensure_file_size(int fd, page_id_t page_no)
+{
     // 计算所需的文件大小
     int required_size = page_no * PAGE_SIZE;
-    
+
     // 获取当前文件大小
     std::string file_name = get_file_name(fd);
     int current_size = get_file_size(file_name);
-    
+
     // 如果需要，扩展文件大小
-    if (current_size < required_size) {
+    if (current_size < required_size)
+    {
         // 使用ftruncate扩展文件
-        if (ftruncate(fd, required_size) != 0) {
+        if (ftruncate(fd, required_size) != 0)
+        {
             throw InternalError("DiskManager::ensure_file_size Error");
         }
     }

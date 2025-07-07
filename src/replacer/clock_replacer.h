@@ -12,10 +12,14 @@ public:
     explicit ClockReplacer(size_t num_pages);
     ~ClockReplacer() = default;
 
-    bool victim(frame_id_t *frame_id) override;
-    void pin(frame_id_t frame_id) override;
-    void unpin(frame_id_t frame_id) override;
-    size_t Size() override;
+    bool victim_u(frame_id_t *frame_id) override;
+    void pin_u(frame_id_t frame_id) override;
+    void unpin_u(frame_id_t frame_id) override;
+    size_t Size_u() override;
+    bool victim(frame_id_t *frame_id) override {};
+    void pin(frame_id_t frame_id) override {};
+    void unpin(frame_id_t frame_id) override {};
+    size_t Size() override {};
 
 private:
     struct ClockEntry

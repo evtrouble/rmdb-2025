@@ -24,14 +24,26 @@ RmScan::RmScan(std::shared_ptr<RmFileHandle> file_handle, Context *context) : fi
     load_next_page(); // 加载第一页数据
     rid_.slot_no = current_records_[current_record_idx_].second;
 }
-RmScan::RmScan(const RmFileHandle *file_handle) : file_handle_test(file_handle)
+RmScan::RmScan(const RmFileHandle *file_handle, bool none) : file_handle_test(file_handle)
 {
     // 初始化file_handle和rid（指向第一个存放了记录的位置）
     rid_.page_no = RM_FILE_HDR_PAGE + 1; // 从第一个数据页开始
     rid_.slot_no = -1;
-    next(); // 找到第一个有效的记录位置
+    next_u(); // 找到第一个有效的记录位置
 }
-void RmScan::next()
+RmScan::RmScan(const RmFileHandle *file_handle) : file_handle_t(file_handle)
+{
+    // 初始化file_handle和rid（指向第一个存放了记录的位置）
+    rid_.page_no = RM_FIRST_RECORD_PAGE; // 从第一个记录页开始
+    rid_.slot_no = 0;                    // 从第一个slot开始
+
+    // 如果当前位置没有记录，移动到下一个记录
+    if (!file_handle_t->is_record(rid_))
+    {
+        next();
+    }
+}
+void RmScan::next_u()
 {
     if (current_record_idx_ < current_records_.size() - 1)
     {
@@ -48,6 +60,37 @@ void RmScan::next()
         {
             current_record_idx_ = 0;
             rid_.slot_no = current_records_[0].second;
+        }
+    }
+}
+void RmScan::next()
+{
+    // 获取文件头信息
+    RmFileHdr file_hdr = file_handle_t->get_file_hdr();
+
+    while (rid_.page_no < file_hdr.num_pages)
+    {
+        // 在当前页内查找下一个记录
+        while (rid_.slot_no < file_hdr.num_records_per_page)
+        {
+            rid_.slot_no++;
+            if (rid_.slot_no == file_hdr.num_records_per_page)
+            {
+                break; // 当前页已经遍历完
+            }
+            if (file_handle_t->is_record(rid_))
+            {
+                return; // 找到下一个记录
+            }
+        }
+
+        // 当前页遍历完，移动到下一页
+        rid_.page_no++;
+        rid_.slot_no = -1; // 设为-1是因为外层循环开始会先slot_no++
+
+        if (rid_.page_no >= file_hdr.num_pages)
+        {
+            break; // 所有页都遍历完了
         }
     }
 }
@@ -111,12 +154,18 @@ void RmScan::load_next_page()
     }
 }
 
-bool RmScan::is_end() const
+bool RmScan::is_end_u() const
 {
     return rid_.page_no >= page_num ||
            current_records_.empty();
 }
-
+bool RmScan::is_end() const
+{
+    RmFileHdr file_hdr = file_handle_t->get_file_hdr();
+    // 如果当前页号超出了总页数，或者是最后一页且slot号超出了每页记录数，就表示到达文件末尾
+    return rid_.page_no >= file_hdr.num_pages ||
+           (rid_.page_no == file_hdr.num_pages - 1 && rid_.slot_no >= file_hdr.num_records_per_page);
+}
 Rid RmScan::rid() const
 {
     return rid_;

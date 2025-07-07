@@ -45,10 +45,13 @@ struct Rid
     friend bool operator!=(const Rid &x, const Rid &y) { return !(x == y); }
 };
 
-namespace std {
-    template<>
-    struct hash<Rid> {
-        size_t operator()(const Rid& x) const {
+namespace std
+{
+    template <>
+    struct hash<Rid>
+    {
+        size_t operator()(const Rid &x) const
+        {
             return (x.page_no << 16) | x.slot_no;
         }
     };
@@ -90,8 +93,10 @@ class RecScan
 public:
     virtual ~RecScan() = default;
 
+    virtual void next_u() = 0;
     virtual void next() = 0;
 
+    virtual bool is_end_u() const = 0;
     virtual bool is_end() const = 0;
 
     virtual Rid rid() const = 0;

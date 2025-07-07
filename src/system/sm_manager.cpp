@@ -377,7 +377,7 @@ void SmManager::create_index(const std::string &tab_name, const std::vector<std:
 
     // 向索引中插入表中已有数据
     auto insert_data = std::make_unique<char[]>(tot_col_len);
-    for (RmScan rmScan(fh_, context); !rmScan.is_end(); rmScan.next_batch())
+    for (RmScan rmScan(fh_, context); !rmScan.is_end_u(); rmScan.next_batch())
     {
         auto rids = rmScan.rid_batch();
         auto records = rmScan.record_batch();
@@ -617,7 +617,7 @@ void SmManager::load_csv_data(std::string &file_name, std::string &tab_name, Con
         txn_mgr->set_record_txn_id(rec.data, context->txn_, false);
 
         // 插入记录到文件
-        Rid rid = fh_->insert_record(rec.data, context);
+        Rid rid = fh_->insert_record_u(rec.data, context);
 
         // 添加写记录到事务日志 (参考Next方法)
         // context->txn_->append_write_record(new WriteRecord(WType::INSERT_TUPLE,
@@ -932,7 +932,7 @@ void SmManager::process_csv_line(const std::string &line, const TabMeta &tab,
     txn_mgr->set_record_txn_id(rec.data, context->txn_, false);
 
     // 插入记录到文件
-    Rid rid = fh_->insert_record(rec.data, context);
+    Rid rid = fh_->insert_record_u(rec.data, context);
 
     // 更新所有索引
     update_indexes_for_record(rec, rid, tab, context);
@@ -1437,7 +1437,7 @@ void SmManager::process_csv_line_threaded(const std::string &line, const TabMeta
     txn_mgr->set_record_txn_id(rec.data, context->txn_, false);
 
     // 插入记录到文件（这里需要线程安全）
-    Rid rid = fh->insert_record(rec.data, context);
+    Rid rid = fh->insert_record_u(rec.data, context);
 
     // 更新所有索引（需要线程安全）
     update_indexes_for_record_threaded(rec, rid, tab, context);

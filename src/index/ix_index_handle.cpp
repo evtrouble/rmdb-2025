@@ -235,10 +235,10 @@ IxIndexHandle::IxIndexHandle(IxManager *ix_manager, int fd)
 {
     // init file_hdr_
     DiskManager *disk_manager_ = ix_manager_->disk_manager_;
-    disk_manager_->read_page(fd, IX_FILE_HDR_PAGE, (char *)&file_hdr_, sizeof(file_hdr_));
+    disk_manager_->read_page_u(fd, IX_FILE_HDR_PAGE, (char *)&file_hdr_, sizeof(file_hdr_));
     char *buf = new char[PAGE_SIZE];
     memset(buf, 0, PAGE_SIZE);
-    disk_manager_->read_page(fd, IX_FILE_HDR_PAGE, buf, PAGE_SIZE);
+    disk_manager_->read_page_u(fd, IX_FILE_HDR_PAGE, buf, PAGE_SIZE);
     file_hdr_ = new IxFileHdr();
     file_hdr_->deserialize(buf);
 
@@ -292,7 +292,7 @@ IxNodeHandle IxIndexHandle::find_leaf_page(const char *key, Operation operation,
             if (prev_page != nullptr)
             {
                 prev_page->unlock_shared();
-                ix_manager_->buffer_pool_manager_->unpin_page(prev_page->get_page_id(), false);
+                ix_manager_->buffer_pool_manager_->unpin_page_u(prev_page->get_page_id(), false);
             }
             else
                 root_lacth_.unlock_shared();
@@ -415,7 +415,7 @@ void IxIndexHandle::insert_into_parent(IxNodeHandle &old_node, const char *key, 
         new_node.page_hdr->parent = old_node.page_hdr->parent = new_root.get_page_no();
 
         file_hdr_->root_page_ = new_root.get_page_no();
-        buffer_pool_manager_->unpin_page(new_root.get_page_id(), true);
+        buffer_pool_manager_->unpin_page_u(new_root.get_page_id(), true);
         return;
     }
     // 2. 获取原结点（old_node）的父亲结点
@@ -430,9 +430,9 @@ void IxIndexHandle::insert_into_parent(IxNodeHandle &old_node, const char *key, 
     {
         auto split_node = split(parent_node);
         insert_into_parent(parent_node, split_node.get_key(0), split_node);
-        buffer_pool_manager_->unpin_page(split_node.get_page_id(), true);
+        buffer_pool_manager_->unpin_page_u(split_node.get_page_id(), true);
     }
-    buffer_pool_manager_->unpin_page(parent_node.get_page_id(), true);
+    buffer_pool_manager_->unpin_page_u(parent_node.get_page_id(), true);
 }
 
 /**
@@ -459,7 +459,7 @@ page_id_t IxIndexHandle::insert_entry(const char *key, const Rid &value, Transac
     if (!abort)
     {
         auto write_record = new WriteRecord(WType::IX_INSERT_TUPLE,
-                                    ix_manager_->disk_manager_->get_file_name(fd_), value, RmRecord(key, file_hdr_->col_tot_len_));
+                                            ix_manager_->disk_manager_->get_file_name(fd_), value, RmRecord(key, file_hdr_->col_tot_len_));
         transaction->append_write_index_record(write_record);
     }
     // 3. 如果结点已满，分裂结点，并把新结点的相关信息插入父节点
@@ -468,7 +468,7 @@ page_id_t IxIndexHandle::insert_entry(const char *key, const Rid &value, Transac
     {
         auto split_node = split(leaf_node);
         insert_into_parent(leaf_node, split_node.get_key(0), split_node);
-        ix_manager_->buffer_pool_manager_->unpin_page(split_node.get_page_id(), true);
+        ix_manager_->buffer_pool_manager_->unpin_page_u(split_node.get_page_id(), true);
     }
     auto ret = leaf_node.get_page_id().page_no;
     release_all_xlock(transaction->get_index_latch_page_set(), true);
@@ -501,7 +501,7 @@ bool IxIndexHandle::delete_entry(const char *key, const Rid &value, Transaction 
         if (!abort)
         {
             auto write_record = new WriteRecord(WType::IX_DELETE_TUPLE,
-                                    ix_manager_->disk_manager_->get_file_name(fd_), value, RmRecord(key, file_hdr_->col_tot_len_));
+                                                ix_manager_->disk_manager_->get_file_name(fd_), value, RmRecord(key, file_hdr_->col_tot_len_));
             transaction->append_write_index_record(write_record);
         }
     }
@@ -511,14 +511,14 @@ bool IxIndexHandle::delete_entry(const char *key, const Rid &value, Transaction 
     {
         auto node = page_set->front();
         page_set->pop_front();
-        ix_manager_->buffer_pool_manager_->delete_page(node->get_page_id());
+        ix_manager_->buffer_pool_manager_->delete_page_u(node->get_page_id());
     }
     return exist;
 }
 
 bool IxIndexHandle::coalesce_or_redistribute_internal(IxNodeHandle &node, Transaction *transaction)
 {
-        // 1. 判断node结点是否为根节点
+    // 1. 判断node结点是否为根节点
     //    1.1 如果是根节点，需要调用AdjustRoot() 函数来进行处理，返回根节点是否需要被删除
     if (node.is_root_page())
         return adjust_root(node);
@@ -548,16 +548,16 @@ bool IxIndexHandle::coalesce_or_redistribute_internal(IxNodeHandle &node, Transa
     {
         redistribute(neighbor_node, node, parent_node, idx);
         neighbor_node.page->unlock();
-        buffer_pool_manager_->unpin_page(neighbor_node.get_page_id(), true);
-        buffer_pool_manager_->unpin_page(parent_node.get_page_id(), false);
+        buffer_pool_manager_->unpin_page_u(neighbor_node.get_page_id(), true);
+        buffer_pool_manager_->unpin_page_u(parent_node.get_page_id(), false);
         return false;
     }
     // 5. 如果不满足上述条件，则需要合并两个结点，将右边的结点合并到左边的结点（调用Coalesce函数）
     coalesce(neighbor_node, node, parent_node, idx, transaction);
 
     neighbor_node.page->unlock();
-    buffer_pool_manager_->unpin_page(parent_node.get_page_id(), true);
-    buffer_pool_manager_->unpin_page(neighbor_node.get_page_id(), true);
+    buffer_pool_manager_->unpin_page_u(parent_node.get_page_id(), true);
+    buffer_pool_manager_->unpin_page_u(neighbor_node.get_page_id(), true);
     return true;
 }
 
@@ -605,19 +605,19 @@ bool IxIndexHandle::coalesce_or_redistribute(IxNodeHandle &node, Transaction *tr
     if (node.page_hdr->num_key + neighbor_node.page_hdr->num_key >= (node.get_min_size() << 1))
     {
         redistribute(neighbor_node, node, parent_node, idx);
-        if(idx == 0)
+        if (idx == 0)
             neighbor_node.page->unlock();
-        buffer_pool_manager_->unpin_page(neighbor_node.get_page_id(), true);
-        buffer_pool_manager_->unpin_page(parent_node.get_page_id(), false);
+        buffer_pool_manager_->unpin_page_u(neighbor_node.get_page_id(), true);
+        buffer_pool_manager_->unpin_page_u(parent_node.get_page_id(), false);
         return false;
     }
     // 5. 如果不满足上述条件，则需要合并两个结点，将右边的结点合并到左边的结点（调用Coalesce函数）
     coalesce(neighbor_node, node, parent_node, idx, transaction);
 
-    if(idx == 0)
+    if (idx == 0)
         neighbor_node.page->unlock();
-    buffer_pool_manager_->unpin_page(parent_node.get_page_id(), true);
-    buffer_pool_manager_->unpin_page(neighbor_node.get_page_id(), true);
+    buffer_pool_manager_->unpin_page_u(parent_node.get_page_id(), true);
+    buffer_pool_manager_->unpin_page_u(neighbor_node.get_page_id(), true);
     return true;
 }
 
@@ -636,7 +636,7 @@ bool IxIndexHandle::adjust_root(IxNodeHandle &old_root_node)
         file_hdr_->root_page_ = child.get_page_no();
         child.set_parent_page_no(IX_NO_PAGE);
 
-        ix_manager_->buffer_pool_manager_->unpin_page(child.get_page_id(), true);
+        ix_manager_->buffer_pool_manager_->unpin_page_u(child.get_page_id(), true);
         return true;
     }
     // 2. 如果old_root_node是叶结点，且大小为0，则直接更新root page
@@ -739,10 +739,10 @@ Rid IxIndexHandle::get_rid(const Iid &iid) const
     BufferPoolManager *buffer_pool_manager_ = ix_manager_->buffer_pool_manager_;
     if (iid.slot_no >= node.get_size())
     {
-        buffer_pool_manager_->unpin_page(node.get_page_id(), false); // unpin it!
+        buffer_pool_manager_->unpin_page_u(node.get_page_id(), false); // unpin it!
         throw IndexEntryNotFoundError();
     }
-    buffer_pool_manager_->unpin_page(node.get_page_id(), false); // unpin it!
+    buffer_pool_manager_->unpin_page_u(node.get_page_id(), false); // unpin it!
     return *node.get_rid(iid.slot_no);
 }
 /**
@@ -811,7 +811,7 @@ std::pair<IxNodeHandle, int> IxIndexHandle::upper_bound(const char *key)
 //         if (prev_page != nullptr)
 //         {
 //             prev_page->unlock_shared();
-//             ix_manager_->buffer_pool_manager_->unpin_page(prev_page->get_page_id(), false);
+//             ix_manager_->buffer_pool_manager_->unpin_page_u(prev_page->get_page_id(), false);
 //         }
 //         else
 //             root_lacth_.unlock_shared();
@@ -847,7 +847,7 @@ std::pair<IxNodeHandle, int> IxIndexHandle::upper_bound(const char *key)
 //         if (prev_page != nullptr)
 //         {
 //             prev_page->unlock_shared();
-//             ix_manager_->buffer_pool_manager_->unpin_page(prev_page->get_page_id(), false);
+//             ix_manager_->buffer_pool_manager_->unpin_page_u(prev_page->get_page_id(), false);
 //         }
 //         else
 //             root_lacth_.unlock_shared();
@@ -872,7 +872,7 @@ std::pair<IxNodeHandle, int> IxIndexHandle::upper_bound(const char *key)
  */
 IxNodeHandle IxIndexHandle::fetch_node(int page_no) const
 {
-    Page *page = ix_manager_->buffer_pool_manager_->fetch_page(PageId{fd_, page_no});
+    Page *page = ix_manager_->buffer_pool_manager_->fetch_page_u(PageId{fd_, page_no});
     return IxNodeHandle(file_hdr_, page);
 }
 
@@ -889,7 +889,7 @@ IxNodeHandle IxIndexHandle::fetch_node(int page_no) const
 IxNodeHandle IxIndexHandle::create_node()
 {
     PageId new_page_id = {.fd = fd_, .page_no = INVALID_PAGE_ID};
-    Page *page = ix_manager_->buffer_pool_manager_->new_page(&new_page_id);
+    Page *page = ix_manager_->buffer_pool_manager_->new_page_u(&new_page_id);
     return IxNodeHandle(file_hdr_, page);
 }
 
@@ -911,14 +911,14 @@ void IxIndexHandle::maintain_parent(IxNodeHandle &node)
         char *child_first_key = curr.get_key(0);
         if (memcmp(parent_key, child_first_key, file_hdr_->col_tot_len_) == 0)
         {
-            [[maybe_unused]] bool ret = buffer_pool_manager_->unpin_page(parent.get_page_id(), true);
+            [[maybe_unused]] bool ret = buffer_pool_manager_->unpin_page_u(parent.get_page_id(), true);
             assert(ret);
             break;
         }
         memcpy(parent_key, child_first_key, file_hdr_->col_tot_len_); // 修改了parent node
         curr = parent;
 
-        [[maybe_unused]] bool ret = buffer_pool_manager_->unpin_page(parent.get_page_id(), true);
+        [[maybe_unused]] bool ret = buffer_pool_manager_->unpin_page_u(parent.get_page_id(), true);
         assert(ret);
     }
 }
@@ -930,7 +930,7 @@ void IxIndexHandle::maintain_child(IxNodeHandle &node, int child_idx)
         int child_page_no = node.value_at(child_idx);
         IxNodeHandle child = fetch_node(child_page_no);
         child.set_parent_page_no(node.get_page_no());
-        ix_manager_->buffer_pool_manager_->unpin_page(child.get_page_id(), true);
+        ix_manager_->buffer_pool_manager_->unpin_page_u(child.get_page_id(), true);
     }
 }
 void IxIndexHandle::release_all_xlock(std::shared_ptr<std::deque<Page *>> page_set, bool dirty)
@@ -947,7 +947,7 @@ void IxIndexHandle::release_all_xlock(std::shared_ptr<std::deque<Page *>> page_s
         else
         {
             node->unlock();
-            buffer_pool_manager_->unpin_page(node->get_page_id(), dirty);
+            buffer_pool_manager_->unpin_page_u(node->get_page_id(), dirty);
         }
     }
 }
@@ -960,5 +960,5 @@ void IxIndexHandle::lock_shared(IxNodeHandle &node)
 void IxIndexHandle::unlock_shared(IxNodeHandle &node) const
 {
     node.page->unlock_shared();
-    ix_manager_->buffer_pool_manager_->unpin_page(node.get_page_id(), false);
+    ix_manager_->buffer_pool_manager_->unpin_page_u(node.get_page_id(), false);
 }

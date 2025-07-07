@@ -22,6 +22,7 @@ class RmScan : public RecScan
 private:
     std::shared_ptr<RmFileHandle> file_handle_;
     const RmFileHandle *file_handle_test;
+    const RmFileHandle *file_handle_t;
 
     Context *context_; // 事务上下文
     Rid rid_;          // 当前扫描位置
@@ -33,12 +34,17 @@ private:
 
 public:
     RmScan(std::shared_ptr<RmFileHandle> file_handle, Context *context);
+    RmScan(const RmFileHandle *file_handle, bool none);
     RmScan(const RmFileHandle *file_handle);
 
-    void next() override;         // 移动到下一条记录
-    void next_batch();            // 移动到下一批次记录(下一页)
-    bool is_end() const override; // 判断是否到达文件末尾
-    Rid rid() const override;     // 获取当前记录的RID
+    void next_u() override; // 移动到下一条记录
+    void next() override;   // 移动到下一条记录
+
+    void next_batch();              // 移动到下一批次记录(下一页)
+    bool is_end_u() const override; // 判断是否到达文件末尾
+    bool is_end() const override;
+
+    Rid rid() const override; // 获取当前记录的RID
 
     // 单记录访问
     std::unique_ptr<RmRecord> &get_record() override
