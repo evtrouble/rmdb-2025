@@ -60,25 +60,9 @@ class Page
     friend class BufferPoolManager;
 
 public:
-    std::shared_mutex latch_;
-
     Page() { reset_memory(); }
 
     ~Page() = default;
-
-    inline void lock() {
-        // std::cout << id_.page_no<<" is lock\n";
-        latch_.lock();
-    }
-    inline void lock_shared() { 
-        // std::cout << id_.page_no<<" is lock share\n";
-        latch_.lock_shared(); }
-    inline void unlock() { 
-        // std::cout << id_.page_no<<" is unlock\n";
-        latch_.unlock(); }
-    inline void unlock_shared() { 
-        // std::cout << id_.page_no<<" is unlock share\n";
-        latch_.unlock_shared(); }
 
     PageId get_page_id() const { return id_; }
 
@@ -108,15 +92,16 @@ private:
     void reset_memory() { memset(data_, OFFSET_PAGE_START, PAGE_SIZE); } // 将data_的PAGE_SIZE个字节填充为0
 
     /** page的唯一标识符 */
-    PageId id_ = {.fd = -1, .page_no = INVALID_PAGE_ID};
+    PageId id_;
+
     /** The actual data that is stored within a page.
      *  该页面在bufferPool中的偏移地址
      */
     char data_[PAGE_SIZE] = {};
 
     /** 脏页判断 */
-    std::atomic<bool> is_dirty_{false};
+    bool is_dirty_ = false;
 
     /** The pin count of this page. */
-    std::atomic<int> pin_count_{0};
+    int pin_count_ = 0;
 };

@@ -17,9 +17,8 @@ See the Mulan PSL v2 for more details. */
 
 #include "defs.h"
 
-DiskManager::DiskManager() : fd2pageno_{0}
-{
-    // memset(fd2pageno_, 0, MAX_FD * (sizeof(std::atomic<page_id_t>) / sizeof(char)));
+DiskManager::DiskManager() { 
+    // memset(fd2pageno_, 0, MAX_FD * (sizeof(std::atomic<page_id_t>) / sizeof(char))); 
 }
 
 /**
@@ -31,11 +30,23 @@ DiskManager::DiskManager() : fd2pageno_{0}
  */
 void DiskManager::write_page(int fd, page_id_t page_no, const char *offset, int num_bytes)
 {
+    // Todo:
     // 1.lseek()定位到文件头，通过(fd,page_no)可以定位指定页面及其在磁盘文件中的偏移量
     // 2.调用write()函数
     // 注意write返回值与num_bytes不等时 throw InternalError("DiskManager::write_page Error");
-    ::lseek(fd, page_no * PAGE_SIZE, SEEK_SET);
-    if (::write(fd, offset, num_bytes) != num_bytes) {
+    // 计算文件偏移量：页号 * 页大小
+    size_t offset_in_file = static_cast<size_t>(page_no) * PAGE_SIZE;
+
+    // 定位到对应页面的起始位置
+    if (lseek(fd, offset_in_file, SEEK_SET) == -1)
+    {
+        throw UnixError();
+    }
+
+    // 写入数据
+    ssize_t bytes_written = write(fd, offset, num_bytes);
+    if (bytes_written != num_bytes)
+    {
         throw InternalError("DiskManager::write_page Error");
     }
 }
@@ -49,12 +60,18 @@ void DiskManager::write_page(int fd, page_id_t page_no, const char *offset, int 
  */
 void DiskManager::read_page(int fd, page_id_t page_no, char *offset, int num_bytes)
 {
+    // Todo:
     // 1.lseek()定位到文件头，通过(fd,page_no)可以定位指定页面及其在磁盘文件中的偏移量
     // 2.调用read()函数
     // 注意read返回值与num_bytes不等时，throw InternalError("DiskManager::read_page Error");
-    ::lseek(fd, page_no * PAGE_SIZE, SEEK_SET);
-    // if (::read(fd, offset, num_bytes) != num_bytes) {
-    if (::read(fd, offset, num_bytes) < 0) {
+    size_t offset_in_file = static_cast<size_t>(page_no) * PAGE_SIZE;
+    if (lseek(fd, offset_in_file, SEEK_SET) == -1)
+    {
+        throw UnixError();
+    }
+    ssize_t bytes_read = read(fd, offset, num_bytes);
+    if (bytes_read != num_bytes)
+    {
         throw InternalError("DiskManager::read_page Error");
     }
 }
@@ -117,17 +134,25 @@ bool DiskManager::is_file(const std::string &path)
  */
 void DiskManager::create_file(const std::string &path)
 {
+    // Todo:
     // 调用open()函数，使用O_CREAT模式
     // 注意不能重复创建相同文件
-    if (is_file(path)) {
+
+    // 检查文件是否已存在
+    if (is_file(path))
+    {
         throw FileExistsError(path);
     }
 
-    int fd = ::open(path.c_str(), O_CREAT | O_EXCL, 0600);
-    if (fd == -1) {
-        throw InternalError("file creates error");
+    // 使用 O_CREAT 创建新文件，权限设置为 0644
+    int fd = open(path.c_str(), O_CREAT | O_RDWR, 0644);
+    if (fd < 0)
+    {
+        throw UnixError();
     }
-    ::close(fd);
+
+    // 创建完后需要关闭文件
+    close(fd);
 }
 
 /**
@@ -136,19 +161,21 @@ void DiskManager::create_file(const std::string &path)
  */
 void DiskManager::destroy_file(const std::string &path)
 {
+    // Todo:
     // 调用unlink()函数
     // 注意不能删除未关闭的文件
-    if (!is_file(path)) {
+
+    // 检查文件是否在打开文件列表中
+    if (path2fd_.count(path) > 0)
+    {
+        throw FileNotClosedError(path);
+    }
+
+    // 删除文件
+    if (unlink(path.c_str()) < 0)
+    {
         throw FileNotFoundError(path);
     }
-    
-    {
-        std::shared_lock lock(path2fd_mutex_);
-        if (path2fd_.count(path)) {
-            throw FileNotClosedError(path);
-        }
-    }
-    ::unlink(path.c_str());
 }
 
 /**
@@ -158,21 +185,27 @@ void DiskManager::destroy_file(const std::string &path)
  */
 int DiskManager::open_file(const std::string &path)
 {
+    // Todo:
     // 调用open()函数，使用O_RDWR模式
     // 注意不能重复打开相同文件，并且需要更新文件打开列表
-    if (!is_file(path)) {
+
+    // 检查文件是否已打开
+    if (path2fd_.count(path) > 0)
+    {
+        throw FileNotClosedError(path);
+    }
+
+    // 打开文件
+    int fd = open(path.c_str(), O_RDWR);
+    if (fd < 0)
+    {
         throw FileNotFoundError(path);
     }
 
-    std::lock_guard lock(path2fd_mutex_);
-    if (path2fd_.count(path))
-        return path2fd_[path];
-    int fd = ::open(path.c_str(), O_RDWR);
-    if (fd != -1)
-    {
-        path2fd_.emplace(path, fd);
-        fd2path_.emplace(fd, path);
-    }
+    // 更新文件打开列表
+    path2fd_[path] = fd;
+    fd2path_[fd] = path;
+
     return fd;
 }
 
@@ -182,19 +215,26 @@ int DiskManager::open_file(const std::string &path)
  */
 void DiskManager::close_file(int fd)
 {
+    // Todo:
     // 调用close()函数
     // 注意不能关闭未打开的文件，并且需要更新文件打开列表
-    std::unique_lock lock(path2fd_mutex_);
-    auto iter = fd2path_.find(fd);
-    if (iter == fd2path_.end()) {
+
+    // 检查文件是否在打开文件列表中
+    if (fd2path_.count(fd) == 0)
+    {
         throw FileNotOpenError(fd);
     }
 
-    path2fd_.erase(iter->second);
-    fd2path_.erase(iter);
+    // 关闭文件
+    if (close(fd) < 0)
+    {
+        throw UnixError();
+    }
 
-    lock.unlock();
-    ::close(fd);
+    // 从文件打开列表中移除
+    std::string path = fd2path_[fd];
+    fd2path_.erase(fd);
+    path2fd_.erase(path);
 }
 
 /**
@@ -216,7 +256,6 @@ int DiskManager::get_file_size(const std::string &file_name)
  */
 std::string DiskManager::get_file_name(int fd)
 {
-    std::shared_lock lock(path2fd_mutex_);
     if (!fd2path_.count(fd))
     {
         throw FileNotOpenError(fd);
@@ -231,10 +270,8 @@ std::string DiskManager::get_file_name(int fd)
  */
 int DiskManager::get_file_fd(const std::string &file_name)
 {
-    std::shared_lock lock(path2fd_mutex_);
     if (!path2fd_.count(file_name))
     {
-        lock.unlock();
         return open_file(file_name);
     }
     return path2fd_[file_name];
@@ -250,14 +287,9 @@ int DiskManager::get_file_fd(const std::string &file_name)
 int DiskManager::read_log(char *log_data, int size, int offset)
 {
     // read log file from the previous end
-    if (read_log_fd_ == -1)
+    if (log_fd_ == -1)
     {
-        if(!is_file(LOG_FILE_NAME))
-        {
-            create_file(LOG_FILE_NAME);
-        }
-        read_log_fd_ = ::open(LOG_FILE_NAME.c_str(), O_RDWR);
-        write_log_fd_ = read_log_fd_; // 读写日志文件使用同一个文件句柄
+        log_fd_ = open_file(LOG_FILE_NAME);
     }
     int file_size = get_file_size(LOG_FILE_NAME);
     if (offset > file_size)
@@ -268,8 +300,8 @@ int DiskManager::read_log(char *log_data, int size, int offset)
     size = std::min(size, file_size - offset);
     if (size == 0)
         return 0;
-    lseek(read_log_fd_, offset, SEEK_SET);
-    ssize_t bytes_read = read(read_log_fd_, log_data, size);
+    lseek(log_fd_, offset, SEEK_SET);
+    ssize_t bytes_read = read(log_fd_, log_data, size);
     assert(bytes_read == size);
     return bytes_read;
 }
@@ -281,38 +313,16 @@ int DiskManager::read_log(char *log_data, int size, int offset)
  */
 void DiskManager::write_log(char *log_data, int size)
 {
-    if (write_log_fd_ == -1)
+    if (log_fd_ == -1)
     {
-        if(!is_file(LOG_FILE_NAME))
-        {
-            create_file(LOG_FILE_NAME);
-        }
-        write_log_fd_ = ::open(LOG_FILE_NAME.c_str(), O_RDWR);
-        read_log_fd_ = write_log_fd_; // 读写日志文件使用同一个文件句柄
+        log_fd_ = open_file(LOG_FILE_NAME);
     }
 
     // write from the file_end
-    lseek(write_log_fd_, 0, SEEK_END);
-    ssize_t bytes_write = write(write_log_fd_, log_data, size);
+    lseek(log_fd_, 0, SEEK_END);
+    ssize_t bytes_write = write(log_fd_, log_data, size);
     if (bytes_write != size)
     {
         throw UnixError();
-    }
-}
-
-void DiskManager::ensure_file_size(int fd, page_id_t page_no) {
-    // 计算所需的文件大小
-    int required_size = page_no * PAGE_SIZE;
-    
-    // 获取当前文件大小
-    std::string file_name = get_file_name(fd);
-    int current_size = get_file_size(file_name);
-    
-    // 如果需要，扩展文件大小
-    if (current_size < required_size) {
-        // 使用ftruncate扩展文件
-        if (ftruncate(fd, required_size) != 0) {
-            throw InternalError("DiskManager::ensure_file_size Error");
-        }
     }
 }
