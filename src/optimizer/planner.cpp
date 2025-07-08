@@ -1032,7 +1032,22 @@ std::shared_ptr<Plan> Planner::generate_sort_plan(std::shared_ptr<Query> query, 
     {
         return plan;
     }
-
+    bool can_skip_sort_plan = true;
+    std::set<std::pair<std::string, std::string>> join_cols;
+    if (x->has_limit)
+    {
+        limit = x->limit;
+        can_skip_sort_plan = false;
+    }
+    // 收集所有连接条件中的列
+    if(can_skip_sort_plan){
+        for (const auto& cond : query->join_conds) {
+            if (!cond.is_rhs_val) { // 只处理列-列连接条件
+                join_cols.insert({cond.lhs_col.tab_name, cond.lhs_col.col_name});
+                join_cols.insert({cond.rhs_col.tab_name, cond.rhs_col.col_name});
+            }
+        }
+    }
     // 准备多列排序参数
     std::vector<TabCol> sort_cols;
     std::vector<bool> is_desc_orders; // 每列对应的排序方向
@@ -1042,16 +1057,17 @@ std::shared_ptr<Plan> Planner::generate_sort_plan(std::shared_ptr<Query> query, 
     {
         auto &order_col = x->order->cols[i];
         auto &order_dir = x->order->dirs[i];
+        if(can_skip_sort_plan 
+        && (order_dir == ast::OrderBy_DESC 
+        || join_cols.find({order_col->tab_name, order_col->col_name}) == join_cols.end()))
+        {
+            can_skip_sort_plan = false;
+        }
         is_desc_orders.emplace_back(order_dir == ast::OrderByDir::OrderBy_DESC);
         if (order_col->tab_name.empty())
             order_col->tab_name = tables[0];
         sort_cols.emplace_back(order_col->tab_name, order_col->col_name,
                                order_col->agg_type);
-    }
-
-    if (x->has_limit)
-    {
-        limit = x->limit;
     }
     // 创建排序计划
     return std::make_shared<SortPlan>(T_Sort, std::move(plan), sort_cols, is_desc_orders, limit);
