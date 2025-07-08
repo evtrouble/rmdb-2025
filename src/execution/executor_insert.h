@@ -70,12 +70,12 @@ public:
         }
 
         // Insert into record file
-        if (!context_->lock_mgr_->lock_exclusive_on_key(context_->txn_, fh_->GetFd(),
-                                                        rec.data + txn_mgr->get_start_offset()))
-        {
-            throw TransactionAbortException(context_->txn_->get_transaction_id(),
-                                            AbortReason::UPGRADE_CONFLICT);
-        }
+        // if (!context_->lock_mgr_->lock_exclusive_on_key(context_->txn_, fh_->GetFd(),
+        //                                                 rec.data + txn_mgr->get_start_offset()))
+        // {
+        //     throw TransactionAbortException(context_->txn_->get_transaction_id(),
+        //                                     AbortReason::UPGRADE_CONFLICT);
+        // }
         txn_mgr->set_record_txn_id(rec.data, context_->txn_, false);
         rid_ = fh_->insert_record(rec.data, context_);
         context_->txn_->append_write_record(new WriteRecord(WType::INSERT_TUPLE,

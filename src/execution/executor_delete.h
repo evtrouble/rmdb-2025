@@ -81,12 +81,12 @@ public:
                 ih->delete_entry(key.get(), rid, context_->txn_);
             }
 
-            if (!context_->lock_mgr_->lock_exclusive_on_key(context_->txn_, fh_->GetFd(),
-                                                            rec.data + txn_mgr->get_start_offset()))
-            {
-                throw TransactionAbortException(context_->txn_->get_transaction_id(),
-                                                AbortReason::UPGRADE_CONFLICT);
-            }
+            // if (!context_->lock_mgr_->lock_exclusive_on_key(context_->txn_, fh_->GetFd(),
+            //                                                 rec.data + txn_mgr->get_start_offset()))
+            // {
+            //     throw TransactionAbortException(context_->txn_->get_transaction_id(),
+            //                                     AbortReason::UPGRADE_CONFLICT);
+            // }
             // 删除记录
             fh_->delete_record(rid, context_);
 
