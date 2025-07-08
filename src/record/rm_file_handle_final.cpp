@@ -42,12 +42,13 @@ std::unique_ptr<RmRecord> RmFileHandle_Final::get_record(const Rid &rid, Context
 std::vector<std::pair<std::unique_ptr<RmRecord>, int>> RmFileHandle_Final::get_records(int page_no, Context *context)
 {
     // 1. 获取指定记录所在的page handle
-    RmPageHandle_FInal page_handle = fetch_page_handle(page_no);
-    std::shared_lock lock(page_handle.page->latch_);
     std::vector<std::pair<std::unique_ptr<RmRecord>, int>> records;
     int slot_no = -1;
     records.reserve(file_hdr_.num_records_per_page); // 预分配空间，避免多次扩容
     TransactionManager *txn_manager = context->txn_->get_txn_manager();
+
+    RmPageHandle_FInal page_handle = fetch_page_handle(page_no);
+    std::shared_lock lock(page_handle.page->latch_);
 
     while (true)
     {
@@ -84,7 +85,6 @@ std::vector<std::pair<std::unique_ptr<RmRecord>, int>> RmFileHandle_Final::get_r
         memcpy(record->data, data, file_hdr_.record_size);
         records.emplace_back(std::make_pair(std::move(record), slot_no));
     }
-
     rm_manager_->buffer_pool_manager_->unpin_page({fd_, page_no}, false);
     return records;
 }
@@ -245,7 +245,7 @@ void RmFileHandle_Final::delete_record(const Rid &rid, Context *context)
         {
             UndoLog *undolog = new UndoLog(RmRecord(data, file_hdr_.record_size),
                                            record_txn);
-            txn_mgr->UpdateUndoLink(fd_, rid, undolog);
+            UpdateUndoLink(rid, undolog);
             txn_mgr->set_record_txn_id(data, context->txn_, true);
 
             auto write_record = new WriteRecord(WType::DELETE_TUPLE, rm_manager_->disk_manager_->get_file_name(fd_),
@@ -325,7 +325,7 @@ void RmFileHandle_Final::update_record(const Rid &rid, char *buf, Context *conte
             txn_mgr->set_record_txn_id(buf, context->txn_);
             UndoLog *undolog = new UndoLog(RmRecord(data, file_hdr_.record_size),
                                            record_txn);
-            txn_mgr->UpdateUndoLink(fd_, rid, undolog);
+            UpdateUndoLink(rid, undolog);
 
             auto write_record = new WriteRecord(WType::UPDATE_TUPLE, rm_manager_->disk_manager_->get_file_name(fd_),
                                                 rid, undolog);
@@ -526,10 +526,9 @@ void RmFileHandle_Final::clean_page(int page_no, TransactionManager *txn_mgr, ti
     RmPageHandle_FInal page_handle = fetch_page_handle(page_no);
     std::vector<std::pair<Transaction *, int>> to_delete;
     to_delete.reserve(file_hdr_.num_records_per_page);
-    PageId_Final pageid{.fd = fd_, .page_no = page_no};
 
     // 获取页面版本信息
-    auto version = txn_mgr->GetPageVersionInfo(pageid);
+    auto version = GetPageVersionInfo(page_no);
     if (version == nullptr)
     {
         rm_manager_->buffer_pool_manager_->unpin_page(page_handle.page->get_page_id(), false);
@@ -564,7 +563,7 @@ void RmFileHandle_Final::clean_page(int page_no, TransactionManager *txn_mgr, ti
 
             if (txn_mgr->need_clean(record_txn, watermark))
             {
-                txn_mgr->DeleteVersionChain(fd_, rid);
+                DeleteVersionChain(rid);
                 if (txn_mgr->is_deleted(txn_id))
                 {
                     to_delete.emplace_back(std::make_pair(record_txn, slot_no));
@@ -572,7 +571,7 @@ void RmFileHandle_Final::clean_page(int page_no, TransactionManager *txn_mgr, ti
             }
             else
             {
-                txn_mgr->TruncateVersionChain(fd_, rid, watermark);
+                TruncateVersionChain(rid, watermark);
             }
         }
     }
@@ -694,4 +693,208 @@ std::vector<Rid> RmFileHandle_Final::batch_insert_records(const std::vector<std:
 
     rm_manager_->buffer_pool_manager_->unpin_page(page_handle.page->get_page_id(), true);
     return rids;
+}
+
+void RmFileHandle_Final::TruncateVersionChain(std::shared_ptr<PageVersionInfo> page_info,
+                                              int slot_no, timestamp_t watermark)
+{
+    // 获取页面级读锁保护版本链遍历
+    std::shared_lock page_lock(page_info->mutex_);
+    auto version_it = page_info->prev_version_.find(slot_no);
+    if (version_it == page_info->prev_version_.end())
+    {
+        return;
+    }
+    auto *current = version_it->second;
+    page_lock.unlock(); // 释放读锁以避免长时间持有，后续操作需要写锁
+
+    // 遍历版本链找到截断点 - 保持页面级读锁
+    while (current)
+    {
+        int ts = current->txn_->get_commit_ts();
+        if (ts != INVALID_TIMESTAMP && ts < watermark)
+        {
+            // 设置截断点的下一个版本为空
+            auto next = current->prev_version_;
+            current->prev_version_ = nullptr; // 清除当前版本的前一个版本引用
+
+            // 清理被截断部分的引用计数
+            while (next)
+            {
+                auto tmp = next;
+                next = next->prev_version_;
+                delete tmp;
+            }
+            return;
+        }
+
+        current = current->prev_version_;
+    }
+}
+
+void RmFileHandle_Final::TruncateVersionChain(const Rid &rid, timestamp_t watermark)
+{
+    // 先用读锁获取page_info
+    std::shared_lock global_read_lock(version_info_mutex_);
+    auto page_it = version_info_.find(rid.page_no);
+    if (page_it == version_info_.end())
+    {
+        return;
+    }
+    auto page_info = page_it->second;
+    global_read_lock.unlock(); // 获取到版本链头后释放全局读锁
+
+    TruncateVersionChain(page_info, rid.slot_no, watermark);
+}
+
+void RmFileHandle_Final::DeleteVersionChain(const Rid &rid)
+{
+    // 先用读锁获取page_info
+    std::shared_lock global_read_lock(version_info_mutex_);
+    auto page_it = version_info_.find(rid.page_no);
+    if (page_it == version_info_.end())
+    {
+        return;
+    }
+    auto page_info = page_it->second;
+    global_read_lock.unlock();
+
+    DeleteVersionChain(page_info, rid);
+}
+
+void RmFileHandle_Final::DeleteVersionChain(std::shared_ptr<PageVersionInfo> page_info,
+                                            const Rid &rid)
+{
+    // 获取page级别的写锁来保护空检查和删除操作
+    std::unique_lock page_lock(page_info->mutex_);
+
+    auto version_it = page_info->prev_version_.find(rid.slot_no);
+    if (version_it != page_info->prev_version_.end())
+    {
+        auto current = version_it->second;
+        page_info->prev_version_.erase(version_it);
+
+        // 检查是否删除后变为空
+        bool is_empty = page_info->prev_version_.empty();
+        page_lock.unlock(); // 释放页面锁以避免长时间持有
+        if (is_empty)
+        {
+            std::lock_guard global_write_lock(version_info_mutex_);
+            // 二次检查,因为可能在释放页面锁后其他线程添加了记录
+            if (page_info->prev_version_.empty())
+            {
+                version_info_.erase(rid.page_no);
+            }
+        }
+
+        // 清理链上所有版本
+        while (current)
+        {
+            auto tmp = current;
+            current = current->prev_version_;
+            delete tmp;
+        }
+    }
+}
+
+bool RmFileHandle_Final::UpdateUndoLink(const Rid &rid, UndoLog *prev_link)
+{
+    // 1. 快速路径：如果不需要更新版本且没有check函数，直接返回
+    std::shared_ptr<PageVersionInfo> page_info;
+    {
+        // 2. 获取页面版本信息 - 使用局部作用域减少全局锁持有时间
+        std::shared_lock global_lock(version_info_mutex_);
+        auto it = version_info_.find(rid.page_no);
+        if (it != version_info_.end())
+        {
+            page_info = it->second;
+        }
+    }
+
+    // 3. 如果需要创建新页面，使用写锁重新检查和创建
+    if (!page_info)
+    {
+        std::lock_guard global_lock(version_info_mutex_);
+        page_info = version_info_.try_emplace(rid.page_no, std::make_shared<PageVersionInfo>()).first->second;
+    }
+
+    // 4. 更新版本链 - 使用页面级锁
+    std::lock_guard page_lock(page_info->mutex_);
+
+    // 5. 获取当前版本用于check
+    UndoLog *current_version = nullptr;
+    auto version_it = page_info->prev_version_.find(rid.slot_no);
+    if (version_it != page_info->prev_version_.end())
+    {
+        current_version = version_it->second;
+    }
+
+    // 7. 更新版本信息
+    prev_link->prev_version_ = current_version;
+
+    // 更新或插入新版本
+    page_info->prev_version_.insert_or_assign(rid.slot_no, prev_link);
+    return true;
+}
+
+std::optional<RmRecord> RmFileHandle_Final::GetVisibleRecord(const Rid &rid, Transaction *current_txn)
+{
+    if (!current_txn)
+    {
+        return std::nullopt;
+    }
+
+    // 获取版本链头
+    std::shared_lock global_lock(version_info_mutex_);
+    auto page_info = version_info_.find(rid.page_no);
+    if (page_info == version_info_.end())
+    {
+        return std::nullopt;
+    }
+    auto page_info_ptr = page_info->second;
+    global_lock.unlock(); // 释放全局锁以避免长时间持有
+
+    return GetVisibleRecord(page_info_ptr, rid, current_txn);
+}
+
+std::optional<RmRecord> RmFileHandle_Final::GetVisibleRecord(std::shared_ptr<PageVersionInfo> page_info_ptr,
+                                                             const Rid &rid, Transaction *current_txn)
+{
+    // 获取记录版本链
+    std::shared_lock lock(page_info_ptr->mutex_);
+    auto it = page_info_ptr->prev_version_.find(rid.slot_no);
+    if (it == page_info_ptr->prev_version_.end())
+    {
+        return std::nullopt;
+    }
+    auto current = it->second;
+    lock.unlock(); // 释放锁以避免长时间持有
+
+    // 遍历版本链找到可见版本
+    while (current)
+    {
+        // 已提交事务的版本根据时间戳判断可见性
+        int ts = current->txn_->get_commit_ts();
+        if (ts != INVALID_TIMESTAMP && ts <= current_txn->get_start_ts())
+        {
+            return RmRecord(current->tuple_.data, current->tuple_.size, false);
+        }
+
+        // 获取前一个版本
+        current = current->prev_version_;
+    }
+
+    return std::nullopt;
+}
+
+std::shared_ptr<PageVersionInfo> RmFileHandle_Final::GetPageVersionInfo(int page_no)
+{
+    // 获取页面版本信息
+    std::shared_lock global_read_lock(version_info_mutex_);
+    auto page_it = version_info_.find(page_no);
+    if (page_it == version_info_.end())
+    {
+        return nullptr;
+    }
+    return page_it->second;
 }

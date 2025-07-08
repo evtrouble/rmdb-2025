@@ -13,6 +13,7 @@ See the Mulan PSL v2 for more details. */
 #include <assert.h>
 
 #include <memory>
+#include <optional>
 
 #include "bitmap.h"
 #include "common/context.h"
@@ -44,6 +45,15 @@ struct RmPageHandle_FInal
     }
 };
 
+struct PageVersionInfo
+{
+    std::shared_mutex mutex_;
+    /** 存储所有槽的先前版本信息。注意：不要使用 `[x]` 来访问它，因为
+     * 即使不存在也会创建新元素。请使用 `find` 来代替。
+     */
+    std::unordered_map<slot_offset_t, UndoLog *> prev_version_;
+};
+
 /* 每个RmFileHandle对应一个表的数据文件，里面有多个page，每个page的数据封装在RmPageHandle中 */
 class RmFileHandle_Final
 {
@@ -57,6 +67,11 @@ private:
     RmFileHdr file_hdr_;          // 文件头，维护当前表文件的元数据
     std::shared_mutex lock_;      // 锁，用于保护文件头的读写操作
     bool is_deleted_ = false;     // 标记文件是否被删除
+
+    /** 保护版本信息 */
+    std::shared_mutex version_info_mutex_;
+    /** 存储表堆中每个元组的先前版本。 */
+    std::unordered_map<int, std::shared_ptr<PageVersionInfo>> version_info_;
 
     struct CleaningProgress
     {
@@ -150,8 +165,22 @@ public:
      */
     bool clean_pages(TransactionManager *txn_mgr, timestamp_t watermark);
 
+    std::optional<RmRecord> GetVisibleRecord(const Rid &rid, Transaction *current_txn);
+    std::optional<RmRecord> GetVisibleRecord(std::shared_ptr<PageVersionInfo> page_info_ptr,
+                                             const Rid &rid, Transaction *current_txn);
+    std::shared_ptr<PageVersionInfo> GetPageVersionInfo(int page_no);
+
 private:
     RmPageHandle_FInal create_page_handle();
 
     void release_page_handle(RmPageHandle_FInal &page_handle);
+
+    void TruncateVersionChain(const Rid &rid, timestamp_t watermark);
+    void TruncateVersionChain(std::shared_ptr<PageVersionInfo> page_info,
+                              int slot_no, timestamp_t watermark);
+
+    void DeleteVersionChain(const Rid &rid);
+    void DeleteVersionChain(std::shared_ptr<PageVersionInfo> page_info, const Rid &rid);
+
+    bool UpdateUndoLink(const Rid &rid, UndoLog *prev_link);
 };

@@ -71,9 +71,7 @@ void RmScan_Final::load_next_page()
     // 过滤出可见记录
     current_records_.clear();
     current_records_.reserve(raw_records.size());
-    TransactionManager *txn_manager = context_->txn_->get_txn_manager();
-    auto version_info = txn_manager->GetPageVersionInfo(
-        PageId_Final{file_handle_->GetFd(), rid_.page_no});
+    auto version_info = file_handle_->GetPageVersionInfo(rid_.page_no);
 
     for (auto &record_pair : raw_records)
     {
@@ -88,7 +86,7 @@ void RmScan_Final::load_next_page()
         if (version_info)
         {
             Rid current_rid{rid_.page_no, record_pair.second};
-            auto visible_version = txn_manager->GetVisibleRecord(
+            auto visible_version = file_handle_->GetVisibleRecord(
                 version_info, current_rid, context_->txn_);
             if (visible_version)
             {

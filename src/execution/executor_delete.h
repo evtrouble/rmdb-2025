@@ -61,7 +61,6 @@ public:
 
     std::vector<std::unique_ptr<RmRecord>> next_batch(size_t batch_size = BATCH_SIZE) override
     {
-        TransactionManager *txn_mgr = context_->txn_->get_txn_manager();
         // 遍历所有需要删除的记录
         for (auto &rid : rids_)
         {
