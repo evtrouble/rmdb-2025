@@ -262,8 +262,8 @@ void QlManager::select_from(std::unique_ptr<AbstractExecutor> executorTreeRoot, 
     int fd = -1;
     std::string buffer;
 
-    // 只有在启用I/O且非激进模式时才打开文件并初始化缓冲区
-    if (sm_manager_->io_enabled_ && !sm_manager_->aggressive_mode_)
+    // 只有在启用I/O时才打开文件并初始化缓冲区
+    if (sm_manager_->io_enabled_)
     {
         fd = ::open("output.txt", O_WRONLY | O_CREAT | O_APPEND, 0644);
         if (fd == -1)
@@ -337,8 +337,8 @@ void QlManager::select_from(std::unique_ptr<AbstractExecutor> executorTreeRoot, 
             }
             // print record into buffer
             rec_printer.print_record(columns, context);
-            // print record into file (仅在非激进模式下)
-            if (!sm_manager_->aggressive_mode_)
+            // print record into file
+            if (sm_manager_->io_enabled_)
             {
                 buffer.append("|");
                 for (size_t i = 0; i < columns.size(); ++i)
@@ -358,12 +358,12 @@ void QlManager::select_from(std::unique_ptr<AbstractExecutor> executorTreeRoot, 
         Tuples = executorTreeRoot->next_batch();
     }
 
-    // 写入剩余数据 (仅在非激进模式下)
-    if (!sm_manager_->aggressive_mode_ && buffer.size())
+    // 写入剩余数据
+    if (sm_manager_->io_enabled_ && buffer.size())
     {
         discard = ::write(fd, buffer.data(), buffer.size());
     }
-    if (!sm_manager_->aggressive_mode_ && fd != -1)
+    if (sm_manager_->io_enabled_ && fd != -1)
     {
         close(fd);
     }
