@@ -192,6 +192,12 @@ void QlManager::run_cmd_utility(std::shared_ptr<Plan> plan, txn_id_t *txn_id, Co
         auto x = std::static_pointer_cast<OtherPlan>(plan);
         // 使用双缓冲 + 页级批量插入的优化版本
         sm_manager_->load_csv_data_threaded_batch(x->file_name_, x->tab_name_, context);
+        // 执行load后启用激进模式，舍弃recovery和磁盘存储以提高性能
+        sm_manager_->aggressive_mode_ = true;
+        // 同时设置缓冲池管理器的激进模式
+        sm_manager_->get_bpm()->set_aggressive_mode(true);
+        // 设置LogManager的激进模式
+        set_log_aggressive_mode(true, context);
         break;
     }
     case T_IoEnable:
@@ -256,8 +262,8 @@ void QlManager::select_from(std::unique_ptr<AbstractExecutor> executorTreeRoot, 
     int fd = -1;
     std::string buffer;
 
-    // 只有在启用I/O时才打开文件并初始化缓冲区
-    if (sm_manager_->io_enabled_)
+    // 只有在启用I/O且非激进模式时才打开文件并初始化缓冲区
+    if (sm_manager_->io_enabled_ && !sm_manager_->aggressive_mode_)
     {
         fd = ::open("output.txt", O_WRONLY | O_CREAT | O_APPEND, 0644);
         if (fd == -1)
@@ -331,30 +337,36 @@ void QlManager::select_from(std::unique_ptr<AbstractExecutor> executorTreeRoot, 
             }
             // print record into buffer
             rec_printer.print_record(columns, context);
-            // print record into file
-            buffer.append("|");
-            for (size_t i = 0; i < columns.size(); ++i)
+            // print record into file (仅在非激进模式下)
+            if (!sm_manager_->aggressive_mode_)
             {
-                buffer.append(" ").append(columns[i]).append(" |");
+                buffer.append("|");
+                for (size_t i = 0; i < columns.size(); ++i)
+                {
+                    buffer.append(" ").append(columns[i]).append(" |");
+                }
+                buffer.append("\n");
+                // 缓冲区满时写入
+                if (buffer.size() >= 8096)
+                {
+                    discard = ::write(fd, buffer.data(), buffer.size());
+                    buffer.clear();
+                }
             }
-            buffer.append("\n");
             num_rec++;
-            // 缓冲区满时写入
-            if (buffer.size() >= 8096)
-            {
-                discard = ::write(fd, buffer.data(), buffer.size());
-                buffer.clear();
-            }
         }
         Tuples = executorTreeRoot->next_batch();
     }
 
-    // 写入剩余数据
-    if (buffer.size())
+    // 写入剩余数据 (仅在非激进模式下)
+    if (!sm_manager_->aggressive_mode_ && buffer.size())
     {
         discard = ::write(fd, buffer.data(), buffer.size());
     }
-    close(fd);
+    if (!sm_manager_->aggressive_mode_ && fd != -1)
+    {
+        close(fd);
+    }
     // Print footer into buffer
     rec_printer.print_separator(context);
     // Print record count into buffer
@@ -365,4 +377,12 @@ void QlManager::select_from(std::unique_ptr<AbstractExecutor> executorTreeRoot, 
 void QlManager::run_dml(std::unique_ptr<AbstractExecutor> exec)
 {
     exec->next_batch();
+}
+
+// 设置LogManager的激进模式
+void QlManager::set_log_aggressive_mode(bool mode, Context *context)
+{
+    if (context && context->log_mgr_) {
+        context->log_mgr_->set_aggressive_mode(mode);
+    }
 }

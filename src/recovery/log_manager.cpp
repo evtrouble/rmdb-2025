@@ -20,6 +20,11 @@ See the Mulan PSL v2 for more details. */
  */
 lsn_t LogManager::add_log_to_buffer(LogRecord *log_record)
 {
+    // 激进模式下跳过日志记录
+    if (aggressive_mode_.load())
+    {
+        return INVALID_LSN;
+    }
     std::lock_guard lock(latch_);
     return add_log_to_buffer_without_lock(log_record);
 }
@@ -51,9 +56,11 @@ void LogManager::swap_buffers() {
     int flush_buffer_index = 1 - active_buffer_index_;
     LogBuffer* flush_buffer = &log_buffers_[flush_buffer_index];
     
-    // 如果非活跃缓冲区有数据，先刷盘
+    // 如果非活跃缓冲区有数据，先刷盘（激进模式下跳过）
     if (flush_buffer->size() > 0) {
-        disk_manager_->write_log(flush_buffer->buffer_, flush_buffer->size());
+        if (!aggressive_mode_.load()) {
+            disk_manager_->write_log(flush_buffer->buffer_, flush_buffer->size());
+        }
         persist_lsn_ = global_lsn_ - 1;
         flush_buffer->reset();
     }
@@ -70,6 +77,11 @@ void LogManager::swap_buffers() {
  */
 void LogManager::flush_log_to_disk()
 {
+    // 激进模式下跳过日志刷盘
+    if (aggressive_mode_.load())
+    {
+        return;
+    }
     std::lock_guard lock(latch_);
     flush_log_to_disk_without_lock();
 }
@@ -77,6 +89,15 @@ void LogManager::flush_log_to_disk()
 void LogManager::flush_log_to_disk_without_lock()
 {
     if(is_dirty_) {
+        // 激进模式下跳过磁盘写入，但仍需重置缓冲区
+        if (aggressive_mode_.load()) {
+            log_buffers_[active_buffer_index_].reset();
+            log_buffers_[1 - active_buffer_index_].reset();
+            persist_lsn_ = global_lsn_ - 1;
+            is_dirty_ = false;
+            return;
+        }
+        
         // 刷新当前活跃缓冲区
         LogBuffer* active_buffer = &log_buffers_[active_buffer_index_];
         if (active_buffer->size() > 0) {
@@ -121,7 +142,10 @@ void LogManager::flush_log_to_disk_periodically() {
                 LogBuffer* flush_buffer = &log_buffers_[flush_buffer_index];
                 
                 if (flush_buffer->size() > 0) {
-                    disk_manager_->write_log(flush_buffer->buffer_, flush_buffer->size());
+                    // 激进模式下跳过磁盘写入
+                    if (!aggressive_mode_.load()) {
+                        disk_manager_->write_log(flush_buffer->buffer_, flush_buffer->size());
+                    }
                     persist_lsn_ = global_lsn_ - 1;
                     flush_buffer->reset();
                 }

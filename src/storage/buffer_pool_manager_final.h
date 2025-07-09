@@ -25,6 +25,7 @@ public:
     bool delete_page(const PageId_Final &page_id);
     void remove_all_pages(int fd, bool flush = true);
     void force_flush_all_pages(); // 强制刷新所有脏页到磁盘
+    void set_aggressive_mode(bool mode) { aggressive_mode_ = mode; } // 设置激进模式
 
 private:
     std::shared_mutex table_latch_; // 保护 page_table
@@ -42,6 +43,7 @@ private:
     std::condition_variable flush_cond_;
     std::atomic<bool> terminate_{false};
     std::thread flush_thread_;
+    std::atomic<bool> aggressive_mode_{false}; // 激进模式标志
 
     void background_flush();
     bool find_victim_page(frame_id_t *frame_id);

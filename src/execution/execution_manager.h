@@ -49,4 +49,7 @@ public:
 
     void run_dml(std::unique_ptr<AbstractExecutor> exec);
     static std::unordered_set<Value> sub_select_from(std::unique_ptr<AbstractExecutor> executorTreeRoot, bool converse_to_float = false);
+    
+    // 设置LogManager的激进模式
+    void set_log_aggressive_mode(bool mode, Context *context);
 };

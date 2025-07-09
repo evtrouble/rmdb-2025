@@ -534,6 +534,7 @@ public:
 
     lsn_t add_log_to_buffer(LogRecord *log_record);
     void flush_log_to_disk();
+    void set_aggressive_mode(bool mode) { aggressive_mode_ = mode; } // 设置激进模式
 
     LogBuffer *get_log_buffer() { return &log_buffers_[active_buffer_index_]; }
 
@@ -562,4 +563,5 @@ private:
     std::thread flush_thread_;          // 异步刷盘线程
     bool is_dirty_ = false;             // 标记log_buffer_是否被修改
     std::atomic<bool> shutdown_{false}; // 标记是否停止异步刷盘线程
+    std::atomic<bool> aggressive_mode_{false}; // 激进模式标志
 };

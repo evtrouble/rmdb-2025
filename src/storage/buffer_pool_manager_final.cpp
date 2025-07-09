@@ -43,7 +43,11 @@ BufferPoolManager_Final::~BufferPoolManager_Final()
     {
         if (page.is_dirty_)
         {
-            disk_manager_->write_page(page.id_.fd, page.id_.page_no, page.data_, PAGE_SIZE);
+            // 激进模式下跳过磁盘写入
+            if (!aggressive_mode_.load())
+            {
+                disk_manager_->write_page(page.id_.fd, page.id_.page_no, page.data_, PAGE_SIZE);
+            }
         }
     }
 }
@@ -164,7 +168,11 @@ bool BufferPoolManager_Final::flush_page(const PageId_Final &page_id)
     std::lock_guard lock(page.latch_); // 确保页面解锁
     if (page.is_dirty_.exchange(false))
     {
-        disk_manager_->write_page(page_id.fd, page_id.page_no, page.data_, PAGE_SIZE);
+        // 激进模式下跳过磁盘写入
+        if (!aggressive_mode_.load())
+        {
+            disk_manager_->write_page(page_id.fd, page_id.page_no, page.data_, PAGE_SIZE);
+        }
     }
     return true;
 }
@@ -271,7 +279,11 @@ void BufferPoolManager_Final::remove_all_pages(int fd, bool flush)
         std::lock_guard page_lock(page.latch_);
         if (page.is_dirty_.exchange(false))
         {
-            disk_manager_->write_page(page.id_.fd, page.id_.page_no, page.data_, PAGE_SIZE);
+            // 激进模式下跳过磁盘写入
+            if (!aggressive_mode_.load())
+            {
+                disk_manager_->write_page(page.id_.fd, page.id_.page_no, page.data_, PAGE_SIZE);
+            }
             dirty_page_count_.fetch_sub(1);
         }
         page.id_.fd = -1; // 重置页面ID
@@ -353,7 +365,11 @@ void BufferPoolManager_Final::flush_batch(const std::vector<frame_id_t> &batch)
         // 检查是否仍然是脏页
         if (page.is_dirty_.exchange(false))
         {
-            disk_manager_->write_page(page.id_.fd, page.id_.page_no, page.data_, PAGE_SIZE);
+            // 激进模式下跳过磁盘写入
+            if (!aggressive_mode_.load())
+            {
+                disk_manager_->write_page(page.id_.fd, page.id_.page_no, page.data_, PAGE_SIZE);
+            }
             dirty_page_count_.fetch_sub(1);
         }
     }
@@ -378,7 +394,11 @@ void BufferPoolManager_Final::update_page(Page_Final *page, const PageId_Final &
 {
     if (page->is_dirty_.load())
     {
-        disk_manager_->write_page(page->id_.fd, page->id_.page_no, page->data_, PAGE_SIZE);
+        // 激进模式下跳过磁盘写入
+        if (!aggressive_mode_.load())
+        {
+            disk_manager_->write_page(page->id_.fd, page->id_.page_no, page->data_, PAGE_SIZE);
+        }
         page->is_dirty_ = false;
         dirty_page_count_.fetch_sub(1);
     }
@@ -395,7 +415,11 @@ void BufferPoolManager_Final::force_flush_all_pages()
         // 检查是否是脏页并刷新
         if (page.is_dirty_.exchange(false))
         {
-            disk_manager_->write_page(page_id.fd, page_id.page_no, page.data_, PAGE_SIZE);
+            // 激进模式下跳过磁盘写入
+            if (!aggressive_mode_.load())
+            {
+                disk_manager_->write_page(page_id.fd, page_id.page_no, page.data_, PAGE_SIZE);
+            }
             dirty_page_count_.fetch_sub(1);
         }
     }

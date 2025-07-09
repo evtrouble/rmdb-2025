@@ -38,6 +38,7 @@ public:
     std::unordered_map<std::string, std::shared_ptr<RmFileHandle_Final>> fhs_; // file name -> record file handle, 当前数据库中每张表的数据文件
     std::unordered_map<std::string, std::shared_ptr<IxIndexHandle>> ihs_;      // file name -> index file handle, 当前数据库中每个索引的文件
     bool io_enabled_ = true;
+    bool aggressive_mode_ = false; // 激进模式标志：执行load后启用，舍弃recovery和磁盘存储
     // 添加新的批量数据结构
     struct BatchDataChunk
     {

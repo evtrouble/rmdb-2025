@@ -38,8 +38,12 @@ Transaction *TransactionManager::begin(Transaction *txn, LogManager *log_manager
         txn->set_start_ts(next_timestamp_);
     }
 
-    BeginLogRecord log_record(txn->get_transaction_id());
-    log_manager->add_log_to_buffer(&log_record);
+    // 激进模式下跳过事务开始日志记录
+    if (!sm_manager_->aggressive_mode_)
+    {
+        BeginLogRecord log_record(txn->get_transaction_id());
+        log_manager->add_log_to_buffer(&log_record);
+    }
 
     // 设置事务状态为GROWING（增长阶段）
     txn->set_state(TransactionState::GROWING);
@@ -94,8 +98,8 @@ void TransactionManager::commit(Context *context, LogManager *log_manager)
     // 3. 清空事务相关资源
     lock_set->clear(); // 清空锁集
 
-    // 4. 把事务日志刷入磁盘
-    if (log_manager != nullptr)
+    // 4. 把事务日志刷入磁盘 (激进模式下跳过)
+    if (log_manager != nullptr && !sm_manager_->aggressive_mode_)
     {
         CommitLogRecord log_record(context->txn_->get_transaction_id());
         log_manager->add_log_to_buffer(&log_record);
@@ -209,8 +213,8 @@ void TransactionManager::abort(Context *context, LogManager *log_manager)
     }
     // 3. 清空事务相关资源，eg.锁集
     lock_set->clear(); // 清空锁集
-    // 4. 把事务日志刷入磁盘中
-    if (log_manager != nullptr)
+    // 4. 把事务日志刷入磁盘中 (激进模式下跳过)
+    if (log_manager != nullptr && !sm_manager_->aggressive_mode_)
     {
         AbortLogRecord log_record(context->txn_->get_transaction_id());
         log_manager->add_log_to_buffer(&log_record);
