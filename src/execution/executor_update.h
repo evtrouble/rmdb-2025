@@ -234,12 +234,12 @@ public:
             //     throw TransactionAbortException(context_->txn_->get_transaction_id(),
             //         AbortReason::UPGRADE_CONFLICT);
             // }
-            if (!context_->lock_mgr_->lock_exclusive_on_key(context_->txn_, fh_->GetFd(),
-                                                            rec.data + txn_mgr->get_start_offset()))
-            {
-                throw TransactionAbortException(context_->txn_->get_transaction_id(),
-                                                AbortReason::UPGRADE_CONFLICT);
-            }
+            // if (!context_->lock_mgr_->lock_exclusive_on_key(context_->txn_, fh_->GetFd(),
+            //                                                 rec.data + txn_mgr->get_start_offset()))
+            // {
+            //     throw TransactionAbortException(context_->txn_->get_transaction_id(),
+            //                                     AbortReason::UPGRADE_CONFLICT);
+            // }
             fh_->update_record(rid, rec.data, context_);
 
             // 记录日志

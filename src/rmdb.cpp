@@ -123,6 +123,7 @@ void *client_handler(void *sock_fd)
         // std::cout << "Read from client " << fd << ": " << data_recv << std::endl;
         offset = 0;
         SetTransaction(&txn_id, context.get());
+        context->clearFlags(); // 清除标志位
 
         // 用于判断是否已经调用了yy_delete_buffer来删除buf
         bool finish_analyze = false;
@@ -139,7 +140,6 @@ void *client_handler(void *sock_fd)
                     yy_delete_buffer(buf);
                     finish_analyze = true;
                     pthread_mutex_unlock(buffer_mutex);
-                    // context->clearFlags(); // 清除标志位
                     // 优化器
                     std::shared_ptr<Plan> plan = optimizer->plan_query(query, context.get());
                     std::shared_ptr<PortalStmt> portalStmt = portal->start(plan, context.get());
