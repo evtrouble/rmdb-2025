@@ -544,7 +544,7 @@ namespace ast
     };
 
     // Semantic value
-    struct SemValue
+struct SemValue
     {
         int sv_int;
         float sv_float;
@@ -586,6 +586,77 @@ namespace ast
             std::vector<std::string> aliases;
             std::vector<std::shared_ptr<JoinExpr>> jointree;
         } sv_table_list;
+
+        SemValue() = default;
+
+        // 移动构造函数
+        SemValue(const SemValue& other) noexcept
+            : sv_int(other.sv_int),
+              sv_float(other.sv_float),
+              sv_str(std::move(other.sv_str)),
+              sv_bool(other.sv_bool),
+              sv_orderby_dir(other.sv_orderby_dir),
+              sv_strs(std::move(other.sv_strs)),
+              sv_aliases(std::move(other.sv_aliases)),
+              sv_node(std::move(other.sv_node)),
+              sv_comp_op(other.sv_comp_op),
+              sv_type_len(std::move(other.sv_type_len)),
+              sv_field(std::move(other.sv_field)),
+              sv_fields(std::move(other.sv_fields)),
+              sv_expr(std::move(other.sv_expr)),
+              sv_val(std::move(other.sv_val)),
+              sv_vals(std::move(other.sv_vals)),
+              sv_col(std::move(other.sv_col)),
+              sv_cols(std::move(other.sv_cols)),
+              sv_set_clause(std::move(other.sv_set_clause)),
+              sv_set_clauses(std::move(other.sv_set_clauses)),
+              sv_cond(std::move(other.sv_cond)),
+              sv_conds(std::move(other.sv_conds)),
+              sv_orderby(std::move(other.sv_orderby)),
+              sv_order_item(std::move(other.sv_order_item)),
+              sv_setKnobType(other.sv_setKnobType)
+        {
+            sv_table_list.tables = std::move(other.sv_table_list.tables);
+            sv_table_list.aliases = std::move(other.sv_table_list.aliases);
+            sv_table_list.jointree = std::move(other.sv_table_list.jointree);
+        }
+
+        // 移动赋值运算符
+        SemValue& operator=(const SemValue& other) noexcept
+        {
+            if (this != &other)
+            {
+                sv_int = other.sv_int;
+                sv_float = other.sv_float;
+                sv_str = std::move(other.sv_str);
+                sv_bool = other.sv_bool;
+                sv_orderby_dir = other.sv_orderby_dir;
+                sv_strs = std::move(other.sv_strs);
+                sv_aliases = std::move(other.sv_aliases);
+                sv_node = std::move(other.sv_node);
+                sv_comp_op = other.sv_comp_op;
+                sv_type_len = std::move(other.sv_type_len);
+                sv_field = std::move(other.sv_field);
+                sv_fields = std::move(other.sv_fields);
+                sv_expr = std::move(other.sv_expr);
+                sv_val = std::move(other.sv_val);
+                sv_vals = std::move(other.sv_vals);
+                sv_col = std::move(other.sv_col);
+                sv_cols = std::move(other.sv_cols);
+                sv_set_clause = std::move(other.sv_set_clause);
+                sv_set_clauses = std::move(other.sv_set_clauses);
+                sv_cond = std::move(other.sv_cond);
+                sv_conds = std::move(other.sv_conds);
+                sv_orderby = std::move(other.sv_orderby);
+                sv_order_item = std::move(other.sv_order_item);
+                sv_setKnobType = other.sv_setKnobType;
+
+                sv_table_list.tables = std::move(other.sv_table_list.tables);
+                sv_table_list.aliases = std::move(other.sv_table_list.aliases);
+                sv_table_list.jointree = std::move(other.sv_table_list.jointree);
+            }
+            return *this;
+        }
     };
 
     struct CreateStaticCheckpoint : public TreeNode
