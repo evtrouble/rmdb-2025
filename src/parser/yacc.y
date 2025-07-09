@@ -502,31 +502,29 @@ selector:
 tableList:
         tbName
     {
+        $$ = std::make_shared<ast::TableList>();
         $$->tables = {std::move($1)}; // 使用 move
         $$->aliases = {""};
         $$->jointree = {};
     }
     |   tbName ALIAS
     {
+        $$ = std::make_shared<ast::TableList>();
         $$->tables = {std::move($1)}; // 使用 move
         $$->aliases = {std::move($2)}; // 使用 move
         $$->jointree = {};
     }
     |   tableList ',' tbName
     {
-        $$->tables = std::move($1->tables); // 使用 move
-        $$->aliases = std::move($1->aliases); // 使用 move
+        $$ = std::move($1);
         $$->tables.emplace_back(std::move($3)); // 使用 move
         $$->aliases.emplace_back("");
-        $$->jointree = std::move($1->jointree); // 使用 move
     }
     |   tableList ',' tbName ALIAS
     {
-        $$->tables = std::move($1->tables);     // 使用 move
-        $$->aliases = std::move($1->aliases);   // 使用 move
+        $$ = std::move($1);
         $$->tables.emplace_back(std::move($3)); // 使用 move
         $$->aliases.emplace_back(std::move($4)); // 使用 move
-        $$->jointree = std::move($1->jointree);  // 使用 move
     }
     |   tableList JOIN tbName optJoinClause
     {
@@ -538,11 +536,9 @@ tableList:
             "",                           // left_alias
             ""                            // right_alias
         );
-        $$->tables = std::move($1->tables);
-        $$->aliases = std::move($1->aliases);
+        $$ = std::move($1);
         $$->tables.emplace_back(std::move($3));
         $$->aliases.emplace_back("");
-        $$->jointree = std::move($1->jointree);
         $$->jointree.emplace_back(std::move(join_expr));
     }
     |   tableList JOIN tbName ALIAS optJoinClause
@@ -555,11 +551,9 @@ tableList:
             "",                           // left_alias
             std::move($4)                 // right_alias
         );
-        $$->tables = std::move($1->tables);
-        $$->aliases = std::move($1->aliases);
+        $$ = std::move($1);
         $$->tables.emplace_back(std::move($3));
         $$->aliases.emplace_back(std::move($4));
-        $$->jointree = std::move($1->jointree);
         $$->jointree.emplace_back(std::move(join_expr));
     }
     |   tableList SEMI JOIN tbName optJoinClause
@@ -572,11 +566,9 @@ tableList:
             "",                           // left_alias
             ""                            // right_alias
         );
-        $$->tables = std::move($1->tables);
-        $$->aliases = std::move($1->aliases);
+        $$ = std::move($1);
         $$->tables.emplace_back(std::move($4));
         $$->aliases.emplace_back("");
-        $$->jointree = std::move($1->jointree);
         $$->jointree.emplace_back(std::move(join_expr));
     }
     |   tableList SEMI JOIN tbName ALIAS optJoinClause
@@ -589,11 +581,9 @@ tableList:
             "",                           // left_alias
             std::move($5)                 // right_alias
         );
-        $$->tables = std::move($1->tables);
-        $$->aliases = std::move($1->aliases);
+        $$ = std::move($1);
         $$->tables.emplace_back(std::move($4));
         $$->aliases.emplace_back(std::move($5));
-        $$->jointree = std::move($1->jointree);
         $$->jointree.emplace_back(std::move(join_expr));
     }
     ;

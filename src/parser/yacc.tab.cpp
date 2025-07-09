@@ -648,9 +648,9 @@ static const yytype_int16 yyrline[] =
      364,   372,   376,   381,   385,   389,   393,   400,   404,   411,
      415,   419,   423,   427,   431,   435,   439,   446,   450,   457,
      461,   468,   472,   476,   480,   484,   488,   495,   499,   503,
-     509,   515,   523,   531,   548,   565,   582,   602,   606,   610,
-     615,   621,   625,   629,   633,   641,   648,   649,   650,   654,
-     655,   658,   660,   662,   663
+     510,   517,   523,   529,   544,   559,   574,   592,   596,   600,
+     605,   611,   615,   619,   623,   631,   638,   639,   640,   644,
+     645,   648,   650,   652,   653
 };
 #endif
 
@@ -2415,31 +2415,31 @@ yyreduce:
   case 89: /* tableList: tbName  */
 #line 504 "/home/gyl/cpp/db2025/src/parser/yacc.y"
     {
+        (yyval.sv_table_list) = std::make_shared<ast::TableList>();
         (yyval.sv_table_list)->tables = {std::move((yyvsp[0].sv_str))}; // 使用 move
         (yyval.sv_table_list)->aliases = {""};
         (yyval.sv_table_list)->jointree = {};
     }
-#line 2423 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
+#line 2424 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 90: /* tableList: tbName ALIAS  */
-#line 510 "/home/gyl/cpp/db2025/src/parser/yacc.y"
+#line 511 "/home/gyl/cpp/db2025/src/parser/yacc.y"
     {
+        (yyval.sv_table_list) = std::make_shared<ast::TableList>();
         (yyval.sv_table_list)->tables = {std::move((yyvsp[-1].sv_str))}; // 使用 move
         (yyval.sv_table_list)->aliases = {std::move((yyvsp[0].sv_str))}; // 使用 move
         (yyval.sv_table_list)->jointree = {};
     }
-#line 2433 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
+#line 2435 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 91: /* tableList: tableList ',' tbName  */
-#line 516 "/home/gyl/cpp/db2025/src/parser/yacc.y"
+#line 518 "/home/gyl/cpp/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_table_list)->tables = std::move((yyvsp[-2].sv_table_list)->tables); // 使用 move
-        (yyval.sv_table_list)->aliases = std::move((yyvsp[-2].sv_table_list)->aliases); // 使用 move
+        (yyval.sv_table_list) = std::move((yyvsp[-2].sv_table_list));
         (yyval.sv_table_list)->tables.emplace_back(std::move((yyvsp[0].sv_str))); // 使用 move
         (yyval.sv_table_list)->aliases.emplace_back("");
-        (yyval.sv_table_list)->jointree = std::move((yyvsp[-2].sv_table_list)->jointree); // 使用 move
     }
 #line 2445 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
     break;
@@ -2447,17 +2447,15 @@ yyreduce:
   case 92: /* tableList: tableList ',' tbName ALIAS  */
 #line 524 "/home/gyl/cpp/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_table_list)->tables = std::move((yyvsp[-3].sv_table_list)->tables);     // 使用 move
-        (yyval.sv_table_list)->aliases = std::move((yyvsp[-3].sv_table_list)->aliases);   // 使用 move
+        (yyval.sv_table_list) = std::move((yyvsp[-3].sv_table_list));
         (yyval.sv_table_list)->tables.emplace_back(std::move((yyvsp[-1].sv_str))); // 使用 move
         (yyval.sv_table_list)->aliases.emplace_back(std::move((yyvsp[0].sv_str))); // 使用 move
-        (yyval.sv_table_list)->jointree = std::move((yyvsp[-3].sv_table_list)->jointree);  // 使用 move
     }
-#line 2457 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
+#line 2455 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 93: /* tableList: tableList JOIN tbName optJoinClause  */
-#line 532 "/home/gyl/cpp/db2025/src/parser/yacc.y"
+#line 530 "/home/gyl/cpp/db2025/src/parser/yacc.y"
     {
         auto join_expr = std::make_shared<JoinExpr>(
             std::string((yyvsp[-3].sv_table_list)->tables.back()),  // left
@@ -2467,18 +2465,16 @@ yyreduce:
             "",                           // left_alias
             ""                            // right_alias
         );
-        (yyval.sv_table_list)->tables = std::move((yyvsp[-3].sv_table_list)->tables);
-        (yyval.sv_table_list)->aliases = std::move((yyvsp[-3].sv_table_list)->aliases);
+        (yyval.sv_table_list) = std::move((yyvsp[-3].sv_table_list));
         (yyval.sv_table_list)->tables.emplace_back(std::move((yyvsp[-1].sv_str)));
         (yyval.sv_table_list)->aliases.emplace_back("");
-        (yyval.sv_table_list)->jointree = std::move((yyvsp[-3].sv_table_list)->jointree);
         (yyval.sv_table_list)->jointree.emplace_back(std::move(join_expr));
     }
-#line 2478 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
+#line 2474 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 94: /* tableList: tableList JOIN tbName ALIAS optJoinClause  */
-#line 549 "/home/gyl/cpp/db2025/src/parser/yacc.y"
+#line 545 "/home/gyl/cpp/db2025/src/parser/yacc.y"
     {
         auto join_expr = std::make_shared<JoinExpr>(
             std::string((yyvsp[-4].sv_table_list)->tables.back()),  // left
@@ -2488,18 +2484,16 @@ yyreduce:
             "",                           // left_alias
             std::move((yyvsp[-1].sv_str))                 // right_alias
         );
-        (yyval.sv_table_list)->tables = std::move((yyvsp[-4].sv_table_list)->tables);
-        (yyval.sv_table_list)->aliases = std::move((yyvsp[-4].sv_table_list)->aliases);
+        (yyval.sv_table_list) = std::move((yyvsp[-4].sv_table_list));
         (yyval.sv_table_list)->tables.emplace_back(std::move((yyvsp[-2].sv_str)));
         (yyval.sv_table_list)->aliases.emplace_back(std::move((yyvsp[-1].sv_str)));
-        (yyval.sv_table_list)->jointree = std::move((yyvsp[-4].sv_table_list)->jointree);
         (yyval.sv_table_list)->jointree.emplace_back(std::move(join_expr));
     }
-#line 2499 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
+#line 2493 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 95: /* tableList: tableList SEMI JOIN tbName optJoinClause  */
-#line 566 "/home/gyl/cpp/db2025/src/parser/yacc.y"
+#line 560 "/home/gyl/cpp/db2025/src/parser/yacc.y"
     {
         auto join_expr = std::make_shared<JoinExpr>(
             std::string((yyvsp[-4].sv_table_list)->tables.back()),  // left
@@ -2509,18 +2503,16 @@ yyreduce:
             "",                           // left_alias
             ""                            // right_alias
         );
-        (yyval.sv_table_list)->tables = std::move((yyvsp[-4].sv_table_list)->tables);
-        (yyval.sv_table_list)->aliases = std::move((yyvsp[-4].sv_table_list)->aliases);
+        (yyval.sv_table_list) = std::move((yyvsp[-4].sv_table_list));
         (yyval.sv_table_list)->tables.emplace_back(std::move((yyvsp[-1].sv_str)));
         (yyval.sv_table_list)->aliases.emplace_back("");
-        (yyval.sv_table_list)->jointree = std::move((yyvsp[-4].sv_table_list)->jointree);
         (yyval.sv_table_list)->jointree.emplace_back(std::move(join_expr));
     }
-#line 2520 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
+#line 2512 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 96: /* tableList: tableList SEMI JOIN tbName ALIAS optJoinClause  */
-#line 583 "/home/gyl/cpp/db2025/src/parser/yacc.y"
+#line 575 "/home/gyl/cpp/db2025/src/parser/yacc.y"
     {
         auto join_expr = std::make_shared<JoinExpr>(
             std::string((yyvsp[-5].sv_table_list)->tables.back()),  // left
@@ -2530,117 +2522,115 @@ yyreduce:
             "",                           // left_alias
             std::move((yyvsp[-1].sv_str))                 // right_alias
         );
-        (yyval.sv_table_list)->tables = std::move((yyvsp[-5].sv_table_list)->tables);
-        (yyval.sv_table_list)->aliases = std::move((yyvsp[-5].sv_table_list)->aliases);
+        (yyval.sv_table_list) = std::move((yyvsp[-5].sv_table_list));
         (yyval.sv_table_list)->tables.emplace_back(std::move((yyvsp[-2].sv_str)));
         (yyval.sv_table_list)->aliases.emplace_back(std::move((yyvsp[-1].sv_str)));
-        (yyval.sv_table_list)->jointree = std::move((yyvsp[-5].sv_table_list)->jointree);
         (yyval.sv_table_list)->jointree.emplace_back(std::move(join_expr));
     }
-#line 2541 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
+#line 2531 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 97: /* opt_order_clause: ORDER BY order_clause  */
-#line 603 "/home/gyl/cpp/db2025/src/parser/yacc.y"
+#line 593 "/home/gyl/cpp/db2025/src/parser/yacc.y"
     {
         (yyval.sv_orderby) = (yyvsp[0].sv_orderby);
     }
-#line 2549 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
+#line 2539 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 98: /* opt_order_clause: %empty  */
-#line 606 "/home/gyl/cpp/db2025/src/parser/yacc.y"
+#line 596 "/home/gyl/cpp/db2025/src/parser/yacc.y"
                       { /* ignore*/ }
-#line 2555 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
+#line 2545 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 99: /* opt_limit_clause: LIMIT VALUE_INT  */
-#line 611 "/home/gyl/cpp/db2025/src/parser/yacc.y"
+#line 601 "/home/gyl/cpp/db2025/src/parser/yacc.y"
     {
         (yyval.sv_int) = (yyvsp[0].sv_int);
     }
-#line 2563 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
+#line 2553 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 100: /* opt_limit_clause: %empty  */
-#line 615 "/home/gyl/cpp/db2025/src/parser/yacc.y"
+#line 605 "/home/gyl/cpp/db2025/src/parser/yacc.y"
     {
         (yyval.sv_int) = -1;
     }
-#line 2571 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
+#line 2561 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 101: /* opt_groupby_clause: GROUP BY colList  */
-#line 622 "/home/gyl/cpp/db2025/src/parser/yacc.y"
+#line 612 "/home/gyl/cpp/db2025/src/parser/yacc.y"
     {
         (yyval.sv_cols) = (yyvsp[0].sv_cols);
     }
-#line 2579 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
+#line 2569 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 102: /* opt_groupby_clause: %empty  */
-#line 625 "/home/gyl/cpp/db2025/src/parser/yacc.y"
+#line 615 "/home/gyl/cpp/db2025/src/parser/yacc.y"
                       { /* ignore*/ }
-#line 2585 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
+#line 2575 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 103: /* order_clause: order_item  */
-#line 630 "/home/gyl/cpp/db2025/src/parser/yacc.y"
+#line 620 "/home/gyl/cpp/db2025/src/parser/yacc.y"
     {
         (yyval.sv_orderby) = std::make_shared<OrderBy>(std::move((yyvsp[0].sv_order_item).first), (yyvsp[0].sv_order_item).second);
     }
-#line 2593 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
+#line 2583 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 104: /* order_clause: order_clause ',' order_item  */
-#line 634 "/home/gyl/cpp/db2025/src/parser/yacc.y"
+#line 624 "/home/gyl/cpp/db2025/src/parser/yacc.y"
     {
         (yyvsp[-2].sv_orderby)->addItem(std::move((yyvsp[0].sv_order_item).first), (yyvsp[0].sv_order_item).second);
         (yyval.sv_orderby) = std::move((yyvsp[-2].sv_orderby));  // 使用 move
     }
-#line 2602 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
+#line 2592 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 105: /* order_item: col opt_asc_desc  */
-#line 642 "/home/gyl/cpp/db2025/src/parser/yacc.y"
+#line 632 "/home/gyl/cpp/db2025/src/parser/yacc.y"
     {
         (yyval.sv_order_item) = std::make_pair(std::move((yyvsp[-1].sv_col)), (yyvsp[0].sv_orderby_dir));
     }
-#line 2610 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
+#line 2600 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 106: /* opt_asc_desc: ASC  */
-#line 648 "/home/gyl/cpp/db2025/src/parser/yacc.y"
+#line 638 "/home/gyl/cpp/db2025/src/parser/yacc.y"
                  { (yyval.sv_orderby_dir) = OrderBy_ASC;     }
-#line 2616 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
+#line 2606 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 107: /* opt_asc_desc: DESC  */
-#line 649 "/home/gyl/cpp/db2025/src/parser/yacc.y"
+#line 639 "/home/gyl/cpp/db2025/src/parser/yacc.y"
                  { (yyval.sv_orderby_dir) = OrderBy_DESC;    }
-#line 2622 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
+#line 2612 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 108: /* opt_asc_desc: %empty  */
-#line 650 "/home/gyl/cpp/db2025/src/parser/yacc.y"
+#line 640 "/home/gyl/cpp/db2025/src/parser/yacc.y"
             { (yyval.sv_orderby_dir) = OrderBy_DEFAULT; }
-#line 2628 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
+#line 2618 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 109: /* set_knob_type: ENABLE_NESTLOOP  */
-#line 654 "/home/gyl/cpp/db2025/src/parser/yacc.y"
+#line 644 "/home/gyl/cpp/db2025/src/parser/yacc.y"
                     { (yyval.sv_setKnobType) = ast::SetKnobType::EnableNestLoop; }
-#line 2634 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
+#line 2624 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 110: /* set_knob_type: ENABLE_SORTMERGE  */
-#line 655 "/home/gyl/cpp/db2025/src/parser/yacc.y"
+#line 645 "/home/gyl/cpp/db2025/src/parser/yacc.y"
                          { (yyval.sv_setKnobType) = ast::SetKnobType::EnableSortMerge; }
-#line 2640 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
+#line 2630 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
     break;
 
 
-#line 2644 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
+#line 2634 "/home/gyl/cpp/db2025/src/parser/yacc.tab.cpp"
 
       default: break;
     }
@@ -2869,4 +2859,4 @@ yyreturnlab:
   return yyresult;
 }
 
-#line 667 "/home/gyl/cpp/db2025/src/parser/yacc.y"
+#line 657 "/home/gyl/cpp/db2025/src/parser/yacc.y"
