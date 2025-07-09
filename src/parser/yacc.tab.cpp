@@ -639,18 +639,18 @@ static const yytype_int8 yytranslate[] =
 /* YYRLINE[YYN] -- Source line where rule number YYN was defined.  */
 static const yytype_int16 yyrline[] =
 {
-       0,    81,    81,    86,    91,    96,   101,   109,   110,   111,
-     112,   113,   114,   121,   125,   129,   133,   140,   144,   151,
-     157,   161,   167,   171,   175,   179,   183,   187,   191,   198,
-     202,   206,   210,   228,   232,   239,   243,   250,   257,   261,
-     265,   269,   276,   280,   287,   291,   296,   300,   307,   315,
-     316,   323,   324,   331,   332,   339,   343,   351,   355,   359,
-     364,   372,   376,   381,   385,   389,   393,   400,   404,   411,
-     415,   419,   423,   427,   431,   435,   439,   446,   450,   457,
-     461,   468,   472,   476,   480,   484,   488,   495,   499,   503,
-     509,   515,   523,   531,   548,   565,   582,   602,   606,   610,
-     615,   621,   625,   629,   633,   641,   648,   649,   650,   654,
-     655,   658,   660,   662,   663
+       0,    90,    90,    95,   100,   105,   110,   118,   119,   120,
+     121,   122,   123,   130,   134,   138,   142,   149,   153,   160,
+     166,   170,   176,   180,   184,   188,   192,   196,   200,   207,
+     211,   215,   219,   237,   241,   249,   253,   261,   268,   272,
+     276,   280,   287,   291,   299,   303,   308,   312,   319,   327,
+     328,   335,   336,   343,   344,   351,   355,   364,   368,   372,
+     377,   385,   389,   394,   398,   402,   406,   413,   417,   425,
+     429,   433,   437,   441,   445,   449,   453,   460,   464,   471,
+     475,   483,   487,   491,   495,   499,   503,   510,   514,   518,
+     524,   530,   538,   546,   563,   580,   597,   617,   621,   625,
+     630,   636,   640,   644,   648,   656,   663,   664,   665,   669,
+     670,   673,   675,   677,   678
 };
 #endif
 
@@ -1751,16 +1751,16 @@ yyreduce:
   switch (yyn)
     {
   case 2: /* start: stmt ';'  */
-#line 82 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 91 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        parse_tree = (yyvsp[-1].sv_node);
+        parse_tree = yyvsp[-1].sv_node;
         YYACCEPT;
     }
 #line 1760 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 3: /* start: HELP  */
-#line 87 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 96 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
         parse_tree = std::make_shared<Help>();
         YYACCEPT;
@@ -1769,7 +1769,7 @@ yyreduce:
     break;
 
   case 4: /* start: EXIT  */
-#line 92 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 101 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
         parse_tree = nullptr;
         YYACCEPT;
@@ -1778,7 +1778,7 @@ yyreduce:
     break;
 
   case 5: /* start: T_EOF  */
-#line 97 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 106 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
         parse_tree = nullptr;
         YYACCEPT;
@@ -1787,860 +1787,866 @@ yyreduce:
     break;
 
   case 6: /* start: io_stmt  */
-#line 102 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 111 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        parse_tree = (yyvsp[0].sv_node);
+        parse_tree = yyvsp[0].sv_node;
         YYACCEPT;
     }
 #line 1796 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 12: /* stmt: EXPLAIN dml  */
-#line 115 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 124 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_node) = std::make_shared<ExplainStmt>(std::move((yyvsp[0].sv_node)));
+        yyval.sv_node = std::make_shared<ExplainStmt>(std::move(yyvsp[0].sv_node));
     }
 #line 1804 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 13: /* txnStmt: TXN_BEGIN  */
-#line 122 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 131 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_node) = std::make_shared<TxnBegin>();
+        yyval.sv_node = std::make_shared<TxnBegin>();
     }
 #line 1812 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 14: /* txnStmt: TXN_COMMIT  */
-#line 126 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 135 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_node) = std::make_shared<TxnCommit>();
+        yyval.sv_node = std::make_shared<TxnCommit>();
     }
 #line 1820 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 15: /* txnStmt: TXN_ABORT  */
-#line 130 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 139 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_node) = std::make_shared<TxnAbort>();
+        yyval.sv_node = std::make_shared<TxnAbort>();
     }
 #line 1828 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 16: /* txnStmt: TXN_ROLLBACK  */
-#line 134 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 143 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_node) = std::make_shared<TxnRollback>();
+        yyval.sv_node = std::make_shared<TxnRollback>();
     }
 #line 1836 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 17: /* dbStmt: SHOW TABLES  */
-#line 141 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 150 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_node) = std::make_shared<ShowTables>();
+        yyval.sv_node = std::make_shared<ShowTables>();
     }
 #line 1844 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 18: /* dbStmt: LOAD fileName INTO tbName  */
-#line 145 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 154 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_node) = std::make_shared<LoadStmt>(std::move((yyvsp[-2].sv_str)), std::move((yyvsp[0].sv_str)));
+        yyval.sv_node = std::make_shared<LoadStmt>(std::move(yyvsp[-2].sv_str), std::move(yyvsp[0].sv_str));
     }
 #line 1852 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 19: /* setStmt: SET set_knob_type '=' VALUE_BOOL  */
-#line 152 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 161 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_node) = std::make_shared<SetStmt>((yyvsp[-2].sv_setKnobType), (yyvsp[0].sv_bool));  // 移除std::move
+        yyval.sv_node = std::make_shared<SetStmt>(yyvsp[-2].sv_setKnobType, yyvsp[0].sv_bool);  // 修正参数访问
     }
 #line 1860 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 20: /* io_stmt: SET OUTPUT_FILE ON  */
-#line 158 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 167 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_node) = std::make_shared<IoEnable>(true);
+        yyval.sv_node = std::make_shared<IoEnable>(true);
     }
 #line 1868 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 21: /* io_stmt: SET OUTPUT_FILE OFF  */
-#line 162 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 171 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_node) = std::make_shared<IoEnable>(false);
+        yyval.sv_node = std::make_shared<IoEnable>(false);
     }
 #line 1876 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 22: /* ddl: CREATE TABLE tbName '(' fieldList ')'  */
-#line 168 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 177 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_node) = std::make_shared<CreateTable>(std::move((yyvsp[-3].sv_str)), std::move((yyvsp[-1].sv_fields)));
+        yyval.sv_node = std::make_shared<CreateTable>(std::move(yyvsp[-3].sv_str), std::move(yyvsp[-1].sv_fields));
     }
 #line 1884 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 23: /* ddl: DROP TABLE tbName  */
-#line 172 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 181 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_node) = std::make_shared<DropTable>(std::move((yyvsp[0].sv_str)));
+        yyval.sv_node = std::make_shared<DropTable>(std::move(yyvsp[0].sv_str));
     }
 #line 1892 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 24: /* ddl: DESC tbName  */
-#line 176 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 185 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_node) = std::make_shared<DescTable>(std::move((yyvsp[0].sv_str)));
+        yyval.sv_node = std::make_shared<DescTable>(std::move(yyvsp[0].sv_str));
     }
 #line 1900 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 25: /* ddl: CREATE INDEX tbName '(' colNameList ')'  */
-#line 180 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 189 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_node) = std::make_shared<CreateIndex>(std::move((yyvsp[-3].sv_str)), std::move((yyvsp[-1].sv_strs)));
+        yyval.sv_node = std::make_shared<CreateIndex>(std::move(yyvsp[-3].sv_str), std::move(yyvsp[-1].sv_strs));
     }
 #line 1908 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 26: /* ddl: DROP INDEX tbName '(' colNameList ')'  */
-#line 184 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 193 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_node) = std::make_shared<DropIndex>(std::move((yyvsp[-3].sv_str)), std::move((yyvsp[-1].sv_strs)));
+        yyval.sv_node = std::make_shared<DropIndex>(std::move(yyvsp[-3].sv_str), std::move(yyvsp[-1].sv_strs));
     }
 #line 1916 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 27: /* ddl: SHOW INDEX FROM tbName  */
-#line 188 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 197 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_node) = std::make_shared<ShowIndex>(std::move((yyvsp[0].sv_str)));
+        yyval.sv_node = std::make_shared<ShowIndex>(std::move(yyvsp[0].sv_str));
     }
 #line 1924 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 28: /* ddl: CREATE STATIC_CHECKPOINT  */
-#line 192 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 201 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_node) = std::make_shared<CreateStaticCheckpoint>();
+        yyval.sv_node = std::make_shared<CreateStaticCheckpoint>();
     }
 #line 1932 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 29: /* dml: INSERT INTO tbName VALUES '(' valueList ')'  */
-#line 199 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 208 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_node) = std::make_shared<InsertStmt>(std::move((yyvsp[-4].sv_str)), std::move((yyvsp[-1].sv_vals)));
+        yyval.sv_node = std::make_shared<InsertStmt>(std::move(yyvsp[-4].sv_str), std::move(yyvsp[-1].sv_vals));
     }
 #line 1940 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 30: /* dml: DELETE FROM tbName optWhereClause  */
-#line 203 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 212 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_node) = std::make_shared<DeleteStmt>(std::move((yyvsp[-1].sv_str)), std::move((yyvsp[0].sv_conds)));
+        yyval.sv_node = std::make_shared<DeleteStmt>(std::move(yyvsp[-1].sv_str), std::move(yyvsp[0].sv_conds));
     }
 #line 1948 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 31: /* dml: UPDATE tbName SET setClauses optWhereClause  */
-#line 207 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 216 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_node) = std::make_shared<UpdateStmt>(std::move((yyvsp[-3].sv_str)), std::move((yyvsp[-1].sv_set_clauses)), std::move((yyvsp[0].sv_conds)));
+        yyval.sv_node = std::make_shared<UpdateStmt>(std::move(yyvsp[-3].sv_str), std::move(yyvsp[-1].sv_set_clauses), std::move(yyvsp[0].sv_conds));
     }
 #line 1956 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 32: /* dml: SELECT selector FROM tableList optWhereClause opt_groupby_clause opt_having_clause opt_order_clause opt_limit_clause  */
-#line 211 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 220 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        // 例如在 SelectStmt 创建时
-        (yyval.sv_node) = std::make_shared<SelectStmt>(
-            std::move((yyvsp[-7].sv_cols)),             // selector
-            std::move((yyvsp[-5].sv_table_list).tables),      // 表列表
-            std::move((yyvsp[-5].sv_table_list).jointree),    // 连接树
-            std::move((yyvsp[-4].sv_conds)),             // where条件
-            std::move((yyvsp[-3].sv_cols)),             // groupby
-            std::move((yyvsp[-2].sv_conds)),             // having
-            std::move((yyvsp[-1].sv_orderby)),             // order
-            (yyvsp[0].sv_int),                        // limit (int，不需要move)
-            std::move((yyvsp[-5].sv_table_list).aliases)      // 表别名
+        // 创建 SelectStmt
+        yyval.sv_node = std::make_shared<SelectStmt>(
+            std::move(yyvsp[-7].sv_cols),      // 选择的列
+            std::move(yyvsp[-5].sv_table_list.tables),      // 表列表
+            std::move(yyvsp[-5].sv_table_list.jointree),    // 连接树
+            std::move(yyvsp[-4].sv_conds),             // where条件
+            std::move(yyvsp[-3].sv_cols),             // groupby
+            std::move(yyvsp[-2].sv_conds),             // having
+            std::move(yyvsp[-1].sv_orderby),             // order
+            yyvsp[0].sv_int,                        // limit (int，不需要move)
+            std::move(yyvsp[-5].sv_table_list.aliases)      // 表别名
         );
     }
 #line 1975 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 33: /* fieldList: field  */
-#line 229 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 238 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_fields) = std::vector<std::shared_ptr<Field>>{std::move((yyvsp[0].sv_field))};
+        yyval.sv_fields = std::vector<std::shared_ptr<Field>>{std::move(yyvsp[0].sv_field)};
     }
 #line 1983 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 34: /* fieldList: fieldList ',' field  */
-#line 233 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 242 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_fields).emplace_back(std::move((yyvsp[0].sv_field)));
+        yyval.sv_fields = std::move(yyvsp[-2].sv_fields);
+        yyval.sv_fields.emplace_back(std::move(yyvsp[0].sv_field));
     }
-#line 1991 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 1992 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 35: /* colNameList: colName  */
-#line 240 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 250 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_strs) = std::vector<std::string>{std::move((yyvsp[0].sv_str))}; // 使用 move
+        yyval.sv_strs = std::vector<std::string>{std::move(yyvsp[0].sv_str)}; // 使用 move
     }
-#line 1999 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2000 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 36: /* colNameList: colNameList ',' colName  */
-#line 244 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 254 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_strs).emplace_back(std::move((yyvsp[0].sv_str))); // 使用 move
+        yyval.sv_strs = std::move(yyvsp[-2].sv_strs);
+        yyval.sv_strs.emplace_back(std::move(yyvsp[0].sv_str)); // 使用 move
     }
-#line 2007 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2009 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 37: /* field: colName type  */
-#line 251 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 262 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_field) = std::make_shared<ColDef>(std::move((yyvsp[-1].sv_str)), std::move((yyvsp[0].sv_type_len)));
+        yyval.sv_field = std::make_shared<ColDef>(std::move(yyvsp[-1].sv_str), std::move(yyvsp[0].sv_type_len));
     }
-#line 2015 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2017 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 38: /* type: INT  */
-#line 258 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 269 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_type_len) = std::make_shared<TypeLen>(SV_TYPE_INT, sizeof(int));
+        yyval.sv_type_len = std::make_shared<TypeLen>(SV_TYPE_INT, sizeof(int));
     }
-#line 2023 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2025 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 39: /* type: CHAR '(' VALUE_INT ')'  */
-#line 262 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 273 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_type_len) = std::make_shared<TypeLen>(SV_TYPE_STRING, (yyvsp[-1].sv_int));
+        yyval.sv_type_len = std::make_shared<TypeLen>(SV_TYPE_STRING, yyvsp[-1].sv_int);
     }
-#line 2031 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2033 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 40: /* type: FLOAT  */
-#line 266 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 277 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_type_len) = std::make_shared<TypeLen>(SV_TYPE_FLOAT, sizeof(float));
+        yyval.sv_type_len = std::make_shared<TypeLen>(SV_TYPE_FLOAT, sizeof(float));
     }
-#line 2039 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2041 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 41: /* type: DATETIME  */
-#line 270 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 281 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_type_len) = std::make_shared<TypeLen>(SV_TYPE_DATETIME, 19);
+        yyval.sv_type_len = std::make_shared<TypeLen>(SV_TYPE_DATETIME, 19);
     }
-#line 2047 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2049 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 42: /* valueList: value  */
-#line 277 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 288 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_vals) = std::vector<std::shared_ptr<Value>>{std::move((yyvsp[0].sv_val))}; // 使用 move
+        yyval.sv_vals = std::vector<std::shared_ptr<Value>>{std::move(yyvsp[0].sv_val)}; // 使用 move
     }
-#line 2055 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2057 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 43: /* valueList: valueList ',' value  */
-#line 281 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 292 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_vals).emplace_back(std::move((yyvsp[0].sv_val))); // 使用 move
+        yyval.sv_vals = std::move(yyvsp[-2].sv_vals);
+        yyval.sv_vals.emplace_back(std::move(yyvsp[0].sv_val)); // 使用 move
     }
-#line 2063 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2066 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 44: /* value: VALUE_INT  */
-#line 288 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 300 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_val) = std::make_shared<IntLit>((yyvsp[0].sv_int));
+        yyval.sv_val = std::make_shared<IntLit>(yyvsp[0].sv_int);
     }
-#line 2071 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2074 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 45: /* value: VALUE_FLOAT  */
-#line 292 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 304 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
         // 浮点数在词法分析阶段已经进行了精度处理
-        (yyval.sv_val) = std::make_shared<FloatLit>((yyvsp[0].sv_float));
+        yyval.sv_val = std::make_shared<FloatLit>(yyvsp[0].sv_float);
     }
-#line 2080 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2083 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 46: /* value: VALUE_STRING  */
-#line 297 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 309 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_val) = std::make_shared<StringLit>(std::move((yyvsp[0].sv_str)));
+        yyval.sv_val = std::make_shared<StringLit>(std::move(yyvsp[0].sv_str));
     }
-#line 2088 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2091 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 47: /* value: VALUE_BOOL  */
-#line 301 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 313 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_val) = std::make_shared<BoolLit>((yyvsp[0].sv_bool));
+        yyval.sv_val = std::make_shared<BoolLit>(yyvsp[0].sv_bool);
     }
-#line 2096 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2099 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 48: /* condition: col op expr  */
-#line 308 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 320 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_cond) = std::make_shared<BinaryExpr>(std::move((yyvsp[-2].sv_col)), (yyvsp[-1].sv_comp_op), std::move((yyvsp[0].sv_expr)));
+        yyval.sv_cond = std::make_shared<BinaryExpr>(std::move(yyvsp[-2].sv_col), yyvsp[-1].sv_comp_op, std::move(yyvsp[0].sv_expr));
     }
-#line 2104 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2107 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 49: /* optWhereClause: %empty  */
-#line 315 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 327 "/home/nero/diff/db2025/src/parser/yacc.y"
                       { /* ignore*/ }
-#line 2110 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2113 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 50: /* optWhereClause: WHERE whereClause  */
-#line 317 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 329 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_conds) = (yyvsp[0].sv_conds);
+        yyval.sv_conds = std::move(yyvsp[0].sv_conds);
     }
-#line 2118 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2121 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 51: /* optJoinClause: %empty  */
-#line 323 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 335 "/home/nero/diff/db2025/src/parser/yacc.y"
                       { /* ignore*/ }
-#line 2124 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2127 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 52: /* optJoinClause: ON whereClause  */
-#line 325 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 337 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_conds) = (yyvsp[0].sv_conds);
+        yyval.sv_conds = std::move(yyvsp[0].sv_conds);
     }
-#line 2132 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2135 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 53: /* opt_having_clause: %empty  */
-#line 331 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 343 "/home/nero/diff/db2025/src/parser/yacc.y"
                   { /* ignore*/ }
-#line 2138 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2141 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 54: /* opt_having_clause: HAVING whereClause  */
-#line 333 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 345 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_conds) = (yyvsp[0].sv_conds);
+        yyval.sv_conds = std::move(yyvsp[0].sv_conds);
     }
-#line 2146 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2149 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 55: /* whereClause: condition  */
-#line 340 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 352 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_conds) = std::vector<std::shared_ptr<BinaryExpr>>{std::move((yyvsp[0].sv_cond))}; // 使用 move
+        yyval.sv_conds = std::vector<std::shared_ptr<BinaryExpr>>{std::move(yyvsp[0].sv_cond)}; // 使用 move
     }
-#line 2154 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2157 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 56: /* whereClause: whereClause AND condition  */
-#line 344 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 356 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_conds).emplace_back(std::move((yyvsp[0].sv_cond))); // 使用 move
+        yyval.sv_conds = std::move(yyvsp[-2].sv_conds);
+        yyval.sv_conds.emplace_back(std::move(yyvsp[0].sv_cond)); // 使用 move
     }
-#line 2162 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2166 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 57: /* col: tbName '.' colName  */
-#line 352 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 365 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_col) = std::make_shared<Col>(std::move((yyvsp[-2].sv_str)), std::move((yyvsp[0].sv_str)));
+        yyval.sv_col = std::make_shared<Col>(std::move(yyvsp[-2].sv_str), std::move(yyvsp[0].sv_str));
     }
-#line 2170 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2174 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 58: /* col: colName  */
-#line 356 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 369 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_col) = std::make_shared<Col>("", std::move((yyvsp[0].sv_str)));
+        yyval.sv_col = std::make_shared<Col>("", std::move(yyvsp[0].sv_str));
     }
-#line 2178 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2182 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 59: /* col: colName AS ALIAS  */
-#line 360 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 373 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_col) = std::make_shared<Col>("", std::move((yyvsp[-2].sv_str)));
-        (yyval.sv_col)->alias = std::move((yyvsp[0].sv_str));
+        yyval.sv_col = std::make_shared<Col>("", std::move(yyvsp[-2].sv_str));
+        yyval.sv_col->alias = std::move(yyvsp[0].sv_str);
     }
-#line 2187 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2191 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 60: /* col: aggCol AS ALIAS  */
-#line 365 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 378 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_col) = std::move((yyvsp[-2].sv_col));
-        (yyval.sv_col)->alias = std::move((yyvsp[0].sv_str));
+        yyval.sv_col = std::move(yyvsp[-2].sv_col);
+        yyval.sv_col->alias = std::move(yyvsp[0].sv_str);
     }
-#line 2196 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2200 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 61: /* aggCol: SUM '(' col ')'  */
-#line 373 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 386 "/home/nero/diff/db2025/src/parser/yacc.y"
 {
-    (yyval.sv_col) = std::make_shared<Col>(std::move((yyvsp[-1].sv_col)->tab_name), std::move((yyvsp[-1].sv_col)->col_name), AggFuncType::SUM);
+    yyval.sv_col = std::make_shared<Col>(std::move(yyvsp[-1].sv_col->tab_name), std::move(yyvsp[-1].sv_col->col_name), AggFuncType::SUM);
 }
-#line 2204 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2208 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 62: /* aggCol: MIN '(' col ')'  */
-#line 377 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 390 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
         // 优化后
-        (yyval.sv_col) = std::make_shared<Col>(std::move((yyvsp[-1].sv_col)->tab_name), std::move((yyvsp[-1].sv_col)->col_name), AggFuncType::MIN);
+        yyval.sv_col = std::make_shared<Col>(std::move(yyvsp[-1].sv_col->tab_name), std::move(yyvsp[-1].sv_col->col_name), AggFuncType::MIN);
     }
-#line 2213 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2217 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 63: /* aggCol: MAX '(' col ')'  */
-#line 382 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 395 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_col) = std::make_shared<Col>(std::move((yyvsp[-1].sv_col)->tab_name), std::move((yyvsp[-1].sv_col)->col_name), AggFuncType::MAX);
+        yyval.sv_col = std::make_shared<Col>(std::move(yyvsp[-1].sv_col->tab_name), std::move(yyvsp[-1].sv_col->col_name), AggFuncType::MAX);
     }
-#line 2221 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2225 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 64: /* aggCol: AVG '(' col ')'  */
-#line 386 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 399 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_col) = std::make_shared<Col>(std::move((yyvsp[-1].sv_col)->tab_name), std::move((yyvsp[-1].sv_col)->col_name), AggFuncType::AVG);
+        yyval.sv_col = std::make_shared<Col>(std::move(yyvsp[-1].sv_col->tab_name), std::move(yyvsp[-1].sv_col->col_name), AggFuncType::AVG);
     }
-#line 2229 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2233 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 65: /* aggCol: COUNT '(' col ')'  */
-#line 390 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 403 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_col) = std::make_shared<Col>(std::move((yyvsp[-1].sv_col)->tab_name), std::move((yyvsp[-1].sv_col)->col_name), AggFuncType::COUNT);
+        yyval.sv_col = std::make_shared<Col>(std::move(yyvsp[-1].sv_col->tab_name), std::move(yyvsp[-1].sv_col->col_name), AggFuncType::COUNT);
     }
-#line 2237 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2241 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 66: /* aggCol: COUNT '(' '*' ')'  */
-#line 394 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 407 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_col) = std::make_shared<Col>("", "*", AggFuncType::COUNT);
+        yyval.sv_col = std::make_shared<Col>("", "*", AggFuncType::COUNT);
     }
-#line 2245 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2249 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 67: /* colList: col  */
-#line 401 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 414 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_cols) = std::vector<std::shared_ptr<Col>>{std::move((yyvsp[0].sv_col))}; // 使用 move
+        yyval.sv_cols = std::vector<std::shared_ptr<Col>>{std::move(yyvsp[0].sv_col)}; // 使用 move
     }
-#line 2253 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2257 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 68: /* colList: colList ',' col  */
-#line 405 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 418 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_cols).emplace_back(std::move((yyvsp[0].sv_col))); // 使用 move
+        yyval.sv_cols = std::move(yyvsp[-2].sv_cols);
+        yyval.sv_cols.emplace_back(std::move(yyvsp[0].sv_col)); // 使用 move
     }
-#line 2261 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2266 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 69: /* op: '='  */
-#line 412 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 426 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_comp_op) = SV_OP_EQ;
+        yyval.sv_comp_op = SV_OP_EQ;
     }
-#line 2269 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2274 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 70: /* op: '<'  */
-#line 416 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 430 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_comp_op) = SV_OP_LT;
+        yyval.sv_comp_op = SV_OP_LT;
     }
-#line 2277 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2282 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 71: /* op: '>'  */
-#line 420 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 434 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_comp_op) = SV_OP_GT;
+        yyval.sv_comp_op = SV_OP_GT;
     }
-#line 2285 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2290 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 72: /* op: NEQ  */
-#line 424 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 438 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_comp_op) = SV_OP_NE;
+        yyval.sv_comp_op = SV_OP_NE;
     }
-#line 2293 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2298 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 73: /* op: LEQ  */
-#line 428 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 442 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_comp_op) = SV_OP_LE;
+        yyval.sv_comp_op = SV_OP_LE;
     }
-#line 2301 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2306 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 74: /* op: GEQ  */
-#line 432 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 446 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_comp_op) = SV_OP_GE;
+        yyval.sv_comp_op = SV_OP_GE;
     }
-#line 2309 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2314 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 75: /* op: IN  */
-#line 436 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 450 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-	    (yyval.sv_comp_op) = SV_OP_IN;
+	    yyval.sv_comp_op = SV_OP_IN;
     }
-#line 2317 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2322 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 76: /* op: NOT IN  */
-#line 440 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 454 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-    	(yyval.sv_comp_op) = SV_OP_NOT_IN;
+    	yyval.sv_comp_op = SV_OP_NOT_IN;
     }
-#line 2325 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2330 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 77: /* expr: value  */
-#line 447 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 461 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_expr) = std::static_pointer_cast<Expr>((yyvsp[0].sv_val));
+        yyval.sv_expr = std::static_pointer_cast<Expr>(yyvsp[0].sv_val);
     }
-#line 2333 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2338 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 78: /* expr: col  */
-#line 451 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 465 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_expr) = std::static_pointer_cast<Expr>((yyvsp[0].sv_col));
+        yyval.sv_expr = std::static_pointer_cast<Expr>(yyvsp[0].sv_col);
     }
-#line 2341 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2346 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 79: /* setClauses: setClause  */
-#line 458 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 472 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_set_clauses) = std::vector<std::shared_ptr<SetClause>>{std::move((yyvsp[0].sv_set_clause))}; // 使用 move
+        yyval.sv_set_clauses = std::vector<std::shared_ptr<SetClause>>{std::move(yyvsp[0].sv_set_clause)}; // 使用 move
     }
-#line 2349 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2354 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 80: /* setClauses: setClauses ',' setClause  */
-#line 462 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 476 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_set_clauses).emplace_back(std::move((yyvsp[0].sv_set_clause))); // 使用 move
+        yyval.sv_set_clauses = std::move(yyvsp[-2].sv_set_clauses);
+        yyval.sv_set_clauses.emplace_back(std::move(yyvsp[0].sv_set_clause)); // 使用 move
     }
-#line 2357 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2363 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 81: /* setClause: colName '=' value  */
-#line 469 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 484 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_set_clause) = std::make_shared<SetClause>(std::move((yyvsp[-2].sv_str)), std::move((yyvsp[0].sv_val)), UpdateOp::ASSINGMENT);
+        yyval.sv_set_clause = std::make_shared<SetClause>(std::move(yyvsp[-2].sv_str), std::move(yyvsp[0].sv_val), UpdateOp::ASSINGMENT);
     }
-#line 2365 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2371 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 82: /* setClause: colName '=' colName value  */
-#line 473 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 488 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_set_clause) = std::make_shared<SetClause>((yyvsp[-3].sv_str), (yyvsp[0].sv_val), UpdateOp::SELF_ADD);
+        yyval.sv_set_clause = std::make_shared<SetClause>(yyvsp[-3].sv_str, yyvsp[0].sv_val, UpdateOp::SELF_ADD);
     }
-#line 2373 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2379 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 83: /* setClause: colName '=' colName '+' value  */
-#line 477 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 492 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_set_clause) = std::make_shared<SetClause>(std::move((yyvsp[-4].sv_str)), std::move((yyvsp[0].sv_val)), UpdateOp::SELF_ADD);
+        yyval.sv_set_clause = std::make_shared<SetClause>(std::move(yyvsp[-4].sv_str), std::move(yyvsp[0].sv_val), UpdateOp::SELF_ADD);
     }
-#line 2381 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2387 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 84: /* setClause: colName '=' colName '-' value  */
-#line 481 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 496 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_set_clause) = std::make_shared<SetClause>(std::move((yyvsp[-4].sv_str)), std::move((yyvsp[0].sv_val)), UpdateOp::SELF_SUB);
+        yyval.sv_set_clause = std::make_shared<SetClause>(std::move(yyvsp[-4].sv_str), std::move(yyvsp[0].sv_val), UpdateOp::SELF_SUB);
     }
-#line 2389 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2395 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 85: /* setClause: colName '=' colName '*' value  */
-#line 485 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 500 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_set_clause) = std::make_shared<SetClause>(std::move((yyvsp[-4].sv_str)), std::move((yyvsp[0].sv_val)), UpdateOp::SELF_MUT);
+        yyval.sv_set_clause = std::make_shared<SetClause>(std::move(yyvsp[-4].sv_str), std::move(yyvsp[0].sv_val), UpdateOp::SELF_MUT);
     }
-#line 2397 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2403 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 86: /* setClause: colName '=' colName DIV value  */
-#line 489 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 504 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_set_clause) = std::make_shared<SetClause>(std::move((yyvsp[-4].sv_str)), std::move((yyvsp[0].sv_val)), UpdateOp::SELF_DIV);
+        yyval.sv_set_clause = std::make_shared<SetClause>(std::move(yyvsp[-4].sv_str), std::move(yyvsp[0].sv_val), UpdateOp::SELF_DIV);
     }
-#line 2405 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2411 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 87: /* selector: '*'  */
-#line 496 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 511 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_cols) = {};
+        yyval = {};
     }
-#line 2413 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2419 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 89: /* tableList: tbName  */
-#line 504 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 519 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_table_list).tables = {std::move((yyvsp[0].sv_str))}; // 使用 move
-        (yyval.sv_table_list).aliases = {""};
-        (yyval.sv_table_list).jointree = {};
+        yyval.sv_table_list.tables = {std::move(yyvsp[0].sv_str)}; // 使用 move
+        yyval.sv_table_list.aliases = {""};
+        yyval.sv_table_list.jointree = {};
     }
-#line 2423 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2429 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 90: /* tableList: tbName ALIAS  */
-#line 510 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 525 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_table_list).tables = {std::move((yyvsp[-1].sv_str))}; // 使用 move
-        (yyval.sv_table_list).aliases = {std::move((yyvsp[0].sv_str))}; // 使用 move
-        (yyval.sv_table_list).jointree = {};
+        yyval.sv_table_list.tables = {std::move(yyvsp[-1].sv_str)}; // 使用 move
+        yyval.sv_table_list.aliases = {std::move(yyvsp[0].sv_str)}; // 使用 move
+        yyval.sv_table_list.jointree = {};
     }
-#line 2433 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2439 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 91: /* tableList: tableList ',' tbName  */
-#line 516 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 531 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_table_list).tables = std::move((yyvsp[-2].sv_table_list).tables); // 使用 move
-        (yyval.sv_table_list).aliases = std::move((yyvsp[-2].sv_table_list).aliases); // 使用 move
-        (yyval.sv_table_list).tables.emplace_back(std::move((yyvsp[0].sv_str))); // 使用 move
-        (yyval.sv_table_list).aliases.emplace_back("");
-        (yyval.sv_table_list).jointree = std::move((yyvsp[-2].sv_table_list).jointree); // 使用 move
+        yyval.sv_table_list.tables = std::move(yyvsp[-2].sv_table_list.tables); // 使用 move
+        yyval.sv_table_list.aliases = std::move(yyvsp[-2].sv_table_list.aliases); // 使用 move
+        yyval.sv_table_list.tables.emplace_back(std::move(yyvsp[0].sv_str)); // 使用 move
+        yyval.sv_table_list.aliases.emplace_back("");
+        yyval.sv_table_list.jointree = std::move(yyvsp[-2].sv_table_list.jointree); // 使用 move
     }
-#line 2445 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2451 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 92: /* tableList: tableList ',' tbName ALIAS  */
-#line 524 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 539 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_table_list).tables = std::move((yyvsp[-3].sv_table_list).tables);     // 使用 move
-        (yyval.sv_table_list).aliases = std::move((yyvsp[-3].sv_table_list).aliases);   // 使用 move
-        (yyval.sv_table_list).tables.emplace_back(std::move((yyvsp[-1].sv_str))); // 使用 move
-        (yyval.sv_table_list).aliases.emplace_back(std::move((yyvsp[0].sv_str))); // 使用 move
-        (yyval.sv_table_list).jointree = std::move((yyvsp[-3].sv_table_list).jointree);  // 使用 move
+        yyval.sv_table_list.tables = std::move(yyvsp[-3].sv_table_list.tables);     // 使用 move
+        yyval.sv_table_list.aliases = std::move(yyvsp[-3].sv_table_list.aliases);   // 使用 move
+        yyval.sv_table_list.tables.emplace_back(std::move(yyvsp[-1].sv_str)); // 使用 move
+        yyval.sv_table_list.aliases.emplace_back(std::move(yyvsp[0].sv_str)); // 使用 move
+        yyval.sv_table_list.jointree = std::move(yyvsp[-3].sv_table_list.jointree);  // 使用 move
     }
-#line 2457 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2463 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 93: /* tableList: tableList JOIN tbName optJoinClause  */
-#line 532 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 547 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
         auto join_expr = std::make_shared<JoinExpr>(
-            std::move((yyvsp[-3].sv_table_list).tables.back()),  // left
-            std::move((yyvsp[-1].sv_str)),                // right
-            std::move((yyvsp[0].sv_conds)),                // conds
+            std::move(yyvsp[-3].sv_table_list.tables.back()),  // left
+            std::move(yyvsp[-1].sv_str),                // right
+            std::move(yyvsp[0].sv_conds),                // conds
             INNER_JOIN,                   // type
             "",                           // left_alias
             ""                            // right_alias
         );
-        (yyval.sv_table_list).tables = std::move((yyvsp[-3].sv_table_list).tables);
-        (yyval.sv_table_list).aliases = std::move((yyvsp[-3].sv_table_list).aliases);
-        (yyval.sv_table_list).tables.emplace_back(std::move((yyvsp[-1].sv_str)));
-        (yyval.sv_table_list).aliases.emplace_back("");
-        (yyval.sv_table_list).jointree = std::move((yyvsp[-3].sv_table_list).jointree);
-        (yyval.sv_table_list).jointree.emplace_back(std::move(join_expr));
+        yyval.sv_table_list.tables = std::move(yyvsp[-3].sv_table_list.tables);
+        yyval.sv_table_list.aliases = std::move(yyvsp[-3].sv_table_list.aliases);
+        yyval.sv_table_list.tables.emplace_back(std::move(yyvsp[-1].sv_str));
+        yyval.sv_table_list.aliases.emplace_back("");
+        yyval.sv_table_list.jointree = std::move(yyvsp[-3].sv_table_list.jointree);
+        yyval.sv_table_list.jointree.emplace_back(std::move(join_expr));
     }
-#line 2478 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2484 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 94: /* tableList: tableList JOIN tbName ALIAS optJoinClause  */
-#line 549 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 564 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
         auto join_expr = std::make_shared<JoinExpr>(
-            std::move((yyvsp[-4].sv_table_list).tables.back()),  // left
-            std::move((yyvsp[-2].sv_str)),                // right
-            std::move((yyvsp[0].sv_conds)),                // conds
+            std::move(yyvsp[-4].sv_table_list.tables.back()),  // left
+            std::move(yyvsp[-2].sv_str),                // right
+            std::move(yyvsp[0].sv_conds),                // conds
             INNER_JOIN,                   // type
             "",                           // left_alias
-            std::move((yyvsp[-1].sv_str))                 // right_alias
+            std::move(yyvsp[-1].sv_str)                 // right_alias
         );
-        (yyval.sv_table_list).tables = std::move((yyvsp[-4].sv_table_list).tables);
-        (yyval.sv_table_list).aliases = std::move((yyvsp[-4].sv_table_list).aliases);
-        (yyval.sv_table_list).tables.emplace_back(std::move((yyvsp[-2].sv_str)));
-        (yyval.sv_table_list).aliases.emplace_back(std::move((yyvsp[-1].sv_str)));
-        (yyval.sv_table_list).jointree = std::move((yyvsp[-4].sv_table_list).jointree);
-        (yyval.sv_table_list).jointree.emplace_back(std::move(join_expr));
+        yyval.sv_table_list.tables = std::move(yyvsp[-4].sv_table_list.tables);
+        yyval.sv_table_list.aliases = std::move(yyvsp[-4].sv_table_list.aliases);
+        yyval.sv_table_list.tables.emplace_back(std::move(yyvsp[-2].sv_str));
+        yyval.sv_table_list.aliases.emplace_back(std::move(yyvsp[-1].sv_str));
+        yyval.sv_table_list.jointree = std::move(yyvsp[-4].sv_table_list.jointree);
+        yyval.sv_table_list.jointree.emplace_back(std::move(join_expr));
     }
-#line 2499 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2505 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 95: /* tableList: tableList SEMI JOIN tbName optJoinClause  */
-#line 566 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 581 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
         auto join_expr = std::make_shared<JoinExpr>(
-            std::move((yyvsp[-4].sv_table_list).tables.back()),  // left
-            std::move((yyvsp[-1].sv_str)),                // right
-            std::move((yyvsp[0].sv_conds)),                // conds
+            std::move(yyvsp[-4].sv_table_list.tables.back()),  // left
+            std::move(yyvsp[-1].sv_str),                // right
+            std::move(yyvsp[0].sv_conds),                // conds
             SEMI_JOIN,                    // type
             "",                           // left_alias
             ""                            // right_alias
         );
-        (yyval.sv_table_list).tables = std::move((yyvsp[-4].sv_table_list).tables);
-        (yyval.sv_table_list).aliases = std::move((yyvsp[-4].sv_table_list).aliases);
-        (yyval.sv_table_list).tables.emplace_back(std::move((yyvsp[-1].sv_str)));
-        (yyval.sv_table_list).aliases.emplace_back("");
-        (yyval.sv_table_list).jointree = std::move((yyvsp[-4].sv_table_list).jointree);
-        (yyval.sv_table_list).jointree.emplace_back(std::move(join_expr));
+        yyval.sv_table_list.tables = std::move(yyvsp[-4].sv_table_list.tables);
+        yyval.sv_table_list.aliases = std::move(yyvsp[-4].sv_table_list.aliases);
+        yyval.sv_table_list.tables.emplace_back(std::move(yyvsp[-1].sv_str));
+        yyval.sv_table_list.aliases.emplace_back("");
+        yyval.sv_table_list.jointree = std::move(yyvsp[-4].sv_table_list.jointree);
+        yyval.sv_table_list.jointree.emplace_back(std::move(join_expr));
     }
-#line 2520 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2526 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 96: /* tableList: tableList SEMI JOIN tbName ALIAS optJoinClause  */
-#line 583 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 598 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
         auto join_expr = std::make_shared<JoinExpr>(
-            std::move((yyvsp[-5].sv_table_list).tables.back()),  // left
-            std::move((yyvsp[-2].sv_str)),                // right
-            std::move((yyvsp[0].sv_conds)),                // conds
+            std::move(yyvsp[-5].sv_table_list.tables.back()),  // left
+            std::move(yyvsp[-2].sv_str),                // right
+            std::move(yyvsp[0].sv_conds),                // conds
             SEMI_JOIN,                    // type
             "",                           // left_alias
-            std::move((yyvsp[-1].sv_str))                 // right_alias
+            std::move(yyvsp[-1].sv_str)                 // right_alias
         );
-        (yyval.sv_table_list).tables = std::move((yyvsp[-5].sv_table_list).tables);
-        (yyval.sv_table_list).aliases = std::move((yyvsp[-5].sv_table_list).aliases);
-        (yyval.sv_table_list).tables.emplace_back(std::move((yyvsp[-2].sv_str)));
-        (yyval.sv_table_list).aliases.emplace_back(std::move((yyvsp[-1].sv_str)));
-        (yyval.sv_table_list).jointree = std::move((yyvsp[-5].sv_table_list).jointree);
-        (yyval.sv_table_list).jointree.emplace_back(std::move(join_expr));
+        yyval.sv_table_list.tables = std::move(yyvsp[-5].sv_table_list.tables);
+        yyval.sv_table_list.aliases = std::move(yyvsp[-5].sv_table_list.aliases);
+        yyval.sv_table_list.tables.emplace_back(std::move(yyvsp[-2].sv_str));
+        yyval.sv_table_list.aliases.emplace_back(std::move(yyvsp[-1].sv_str));
+        yyval.sv_table_list.jointree = std::move(yyvsp[-5].sv_table_list.jointree);
+        yyval.sv_table_list.jointree.emplace_back(std::move(join_expr));
     }
-#line 2541 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2547 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 97: /* opt_order_clause: ORDER BY order_clause  */
-#line 603 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 618 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_orderby) = (yyvsp[0].sv_orderby);
+        yyval.sv_orderby = std::move(yyvsp[0].sv_orderby);
     }
-#line 2549 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
-    break;
-
-  case 98: /* opt_order_clause: %empty  */
-#line 606 "/home/nero/diff/db2025/src/parser/yacc.y"
-                      { /* ignore*/ }
 #line 2555 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
+  case 98: /* opt_order_clause: %empty  */
+#line 621 "/home/nero/diff/db2025/src/parser/yacc.y"
+                      { /* ignore*/ }
+#line 2561 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+    break;
+
   case 99: /* opt_limit_clause: LIMIT VALUE_INT  */
-#line 611 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 626 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_int) = (yyvsp[0].sv_int);
+        yyval.sv_int = yyvsp[0].sv_int;
     }
-#line 2563 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2569 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 100: /* opt_limit_clause: %empty  */
-#line 615 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 630 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_int) = -1;
+        yyval.sv_int = -1;
     }
-#line 2571 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2577 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 101: /* opt_groupby_clause: GROUP BY colList  */
-#line 622 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 637 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_cols) = (yyvsp[0].sv_cols);
+        yyval.sv_cols = std::move(yyvsp[0].sv_cols);
     }
-#line 2579 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
-    break;
-
-  case 102: /* opt_groupby_clause: %empty  */
-#line 625 "/home/nero/diff/db2025/src/parser/yacc.y"
-                      { /* ignore*/ }
 #line 2585 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
+  case 102: /* opt_groupby_clause: %empty  */
+#line 640 "/home/nero/diff/db2025/src/parser/yacc.y"
+                      { /* ignore*/ }
+#line 2591 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+    break;
+
   case 103: /* order_clause: order_item  */
-#line 630 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 645 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_orderby) = std::make_shared<OrderBy>(std::move((yyvsp[0].sv_order_item).first), (yyvsp[0].sv_order_item).second);
+        yyval.sv_orderby = std::make_shared<OrderBy>(std::move(yyvsp[0].sv_order_item.first), yyvsp[0].sv_order_item.second);
     }
-#line 2593 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2599 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 104: /* order_clause: order_clause ',' order_item  */
-#line 634 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 649 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyvsp[-2].sv_orderby)->addItem(std::move((yyvsp[0].sv_order_item).first), (yyvsp[0].sv_order_item).second);
-        (yyval.sv_orderby) = std::move((yyvsp[-2].sv_orderby));  // 使用 move
+        yyvsp[-2].sv_orderby->addItem(std::move(yyvsp[0].sv_order_item.first), yyvsp[0].sv_order_item.second);
+        yyval.sv_orderby = std::move(yyvsp[-2].sv_orderby);  // 使用 move
     }
-#line 2602 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+#line 2608 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
   case 105: /* order_item: col opt_asc_desc  */
-#line 642 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 657 "/home/nero/diff/db2025/src/parser/yacc.y"
     {
-        (yyval.sv_order_item) = std::make_pair(std::move((yyvsp[-1].sv_col)), (yyvsp[0].sv_orderby_dir));
+        yyval.sv_order_item = std::make_pair(std::move(yyvsp[-1].sv_col), yyvsp[0].sv_orderby_dir);
     }
-#line 2610 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
-    break;
-
-  case 106: /* opt_asc_desc: ASC  */
-#line 648 "/home/nero/diff/db2025/src/parser/yacc.y"
-                 { (yyval.sv_orderby_dir) = OrderBy_ASC;     }
 #line 2616 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
-  case 107: /* opt_asc_desc: DESC  */
-#line 649 "/home/nero/diff/db2025/src/parser/yacc.y"
-                 { (yyval.sv_orderby_dir) = OrderBy_DESC;    }
+  case 106: /* opt_asc_desc: ASC  */
+#line 663 "/home/nero/diff/db2025/src/parser/yacc.y"
+                 { yyval.sv_orderby_dir = OrderBy_ASC;     }
 #line 2622 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
-  case 108: /* opt_asc_desc: %empty  */
-#line 650 "/home/nero/diff/db2025/src/parser/yacc.y"
-            { (yyval.sv_orderby_dir) = OrderBy_DEFAULT; }
+  case 107: /* opt_asc_desc: DESC  */
+#line 664 "/home/nero/diff/db2025/src/parser/yacc.y"
+                 { yyval.sv_orderby_dir = OrderBy_DESC;    }
 #line 2628 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
-  case 109: /* set_knob_type: ENABLE_NESTLOOP  */
-#line 654 "/home/nero/diff/db2025/src/parser/yacc.y"
-                    { (yyval.sv_setKnobType) = ast::SetKnobType::EnableNestLoop; }
+  case 108: /* opt_asc_desc: %empty  */
+#line 665 "/home/nero/diff/db2025/src/parser/yacc.y"
+            { yyval.sv_orderby_dir = OrderBy_DEFAULT; }
 #line 2634 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
-  case 110: /* set_knob_type: ENABLE_SORTMERGE  */
-#line 655 "/home/nero/diff/db2025/src/parser/yacc.y"
-                         { (yyval.sv_setKnobType) = ast::SetKnobType::EnableSortMerge; }
+  case 109: /* set_knob_type: ENABLE_NESTLOOP  */
+#line 669 "/home/nero/diff/db2025/src/parser/yacc.y"
+                    { yyval.sv_setKnobType = ast::SetKnobType::EnableNestLoop; }
 #line 2640 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
     break;
 
+  case 110: /* set_knob_type: ENABLE_SORTMERGE  */
+#line 670 "/home/nero/diff/db2025/src/parser/yacc.y"
+                         { yyval.sv_setKnobType = ast::SetKnobType::EnableSortMerge; }
+#line 2646 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+    break;
 
-#line 2644 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
+
+#line 2650 "/home/nero/diff/db2025/src/parser/yacc.tab.cpp"
 
       default: break;
     }
@@ -2869,4 +2875,4 @@ yyreturnlab:
   return yyresult;
 }
 
-#line 667 "/home/nero/diff/db2025/src/parser/yacc.y"
+#line 682 "/home/nero/diff/db2025/src/parser/yacc.y"

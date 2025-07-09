@@ -44,6 +44,12 @@
 #if YYDEBUG
 extern int yydebug;
 #endif
+/* "%code requires" blocks.  */
+#line 36 "/home/nero/diff/db2025/src/parser/yacc.y"
+
+    #include "ast.h"
+
+#line 53 "/home/nero/diff/db2025/src/parser/yacc.tab.h"
 
 /* Token kinds.  */
 #ifndef YYTOKENTYPE
@@ -122,6 +128,11 @@ extern int yydebug;
 #endif
 
 /* Value type.  */
+#if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
+typedef ast::SemValue YYSTYPE;
+# define YYSTYPE_IS_TRIVIAL 1
+# define YYSTYPE_IS_DECLARED 1
+#endif
 
 /* Location type.  */
 #if ! defined YYLTYPE && ! defined YYLTYPE_IS_DECLARED

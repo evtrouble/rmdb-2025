@@ -30,6 +30,15 @@ void yyerror(YYLTYPE *locp, const char* s) {
 using namespace ast;
 %}
 
+
+
+// 定义YYSTYPE为struct而不是union，以支持非平凡的构造函数
+%code requires {
+    #include "ast.h"
+}
+
+%define api.value.type {ast::SemValue}
+
 // request a pure (reentrant) parser
 %define api.pure full
 // enable location in error handler
@@ -47,40 +56,40 @@ SUM COUNT MAX MIN AVG AS LOAD
 %token OUTPUT_FILE OFF
 
 
-// type-specific tokens
-%token <sv_str> IDENTIFIER VALUE_STRING VALUE_PATH
-%token <sv_int> VALUE_INT
-%token <sv_float> VALUE_FLOAT
-%token <sv_bool> VALUE_BOOL
+// type-specific tokens - 现在YYSTYPE直接是ast::SemValue
+%token IDENTIFIER VALUE_STRING VALUE_PATH
+%token VALUE_INT
+%token VALUE_FLOAT
+%token VALUE_BOOL
 
-// specify types for non-terminal symbol
-%type <sv_node> stmt dbStmt ddl dml txnStmt setStmt io_stmt
-%type <sv_field> field
-%type <sv_fields> fieldList
-%type <sv_type_len> type
-%type <sv_comp_op> op
-%type <sv_expr> expr
-%type <sv_val> value
-%type <sv_vals> valueList
-%type <sv_str> tbName colName ALIAS fileName
-%type <sv_strs> colNameList
-%type <sv_col> col aggCol
-%type <sv_cols> colList selector opt_groupby_clause
-%type <sv_set_clause> setClause
-%type <sv_set_clauses> setClauses
-%type <sv_cond> condition
-%type <sv_conds> whereClause optWhereClause opt_having_clause optJoinClause
-%type <sv_orderby>  order_clause opt_order_clause
-%type <sv_int> opt_limit_clause
-%type <sv_orderby_dir> opt_asc_desc
-%type <sv_setKnobType> set_knob_type
-%type <sv_order_item> order_item
-%type <sv_table_list> tableList
+// specify types for non-terminal symbol - 现在YYSTYPE直接是ast::SemValue
+%type stmt dbStmt ddl dml txnStmt setStmt io_stmt
+%type field
+%type fieldList
+%type type
+%type op
+%type expr
+%type value
+%type valueList
+%type tbName colName ALIAS fileName
+%type colNameList
+%type col aggCol
+%type colList selector opt_groupby_clause
+%type setClause
+%type setClauses
+%type condition
+%type whereClause optWhereClause opt_having_clause optJoinClause
+%type order_clause opt_order_clause
+%type opt_limit_clause
+%type opt_asc_desc
+%type set_knob_type
+%type order_item
+%type tableList
 %%
 start:
         stmt ';'
     {
-        parse_tree = $1;
+        parse_tree = $1.sv_node;
         YYACCEPT;
     }
     |   HELP
@@ -100,7 +109,7 @@ start:
     }
     |  io_stmt
     {
-        parse_tree = $1;
+        parse_tree = $1.sv_node;
         YYACCEPT;
     }
     ;
@@ -113,113 +122,113 @@ stmt:
     |   setStmt
     |   EXPLAIN dml
     {
-        $$ = std::make_shared<ExplainStmt>(std::move($2));
+        $$.sv_node = std::make_shared<ExplainStmt>(std::move($2.sv_node));
     }
     ;
 
 txnStmt:
         TXN_BEGIN
     {
-        $$ = std::make_shared<TxnBegin>();
+        $$.sv_node = std::make_shared<TxnBegin>();
     }
     |   TXN_COMMIT
     {
-        $$ = std::make_shared<TxnCommit>();
+        $$.sv_node = std::make_shared<TxnCommit>();
     }
     |   TXN_ABORT
     {
-        $$ = std::make_shared<TxnAbort>();
+        $$.sv_node = std::make_shared<TxnAbort>();
     }
     | TXN_ROLLBACK
     {
-        $$ = std::make_shared<TxnRollback>();
+        $$.sv_node = std::make_shared<TxnRollback>();
     }
     ;
 
 dbStmt:
         SHOW TABLES
     {
-        $$ = std::make_shared<ShowTables>();
+        $$.sv_node = std::make_shared<ShowTables>();
     }
     |   LOAD fileName INTO tbName
     {
-        $$ = std::make_shared<LoadStmt>(std::move($2), std::move($4));
+        $$.sv_node = std::make_shared<LoadStmt>(std::move($2.sv_str), std::move($4.sv_str));
     }
     ;
 
 setStmt:
         SET set_knob_type '=' VALUE_BOOL
     {
-        $$ = std::make_shared<SetStmt>($2, $4);  // 移除std::move
+        $$.sv_node = std::make_shared<SetStmt>($2.sv_setKnobType, $4.sv_bool);  // 修正参数访问
     }
     ;
 io_stmt:
         SET OUTPUT_FILE ON
     {
-        $$ = std::make_shared<IoEnable>(true);
+        $$.sv_node = std::make_shared<IoEnable>(true);
     }
     |   SET OUTPUT_FILE OFF
     {
-        $$ = std::make_shared<IoEnable>(false);
+        $$.sv_node = std::make_shared<IoEnable>(false);
     }
     ;
 ddl:
         CREATE TABLE tbName '(' fieldList ')'
     {
-        $$ = std::make_shared<CreateTable>(std::move($3), std::move($5));
+        $$.sv_node = std::make_shared<CreateTable>(std::move($3.sv_str), std::move($5.sv_fields));
     }
     |   DROP TABLE tbName
     {
-        $$ = std::make_shared<DropTable>(std::move($3));
+        $$.sv_node = std::make_shared<DropTable>(std::move($3.sv_str));
     }
     |   DESC tbName
     {
-        $$ = std::make_shared<DescTable>(std::move($2));
+        $$.sv_node = std::make_shared<DescTable>(std::move($2.sv_str));
     }
     |   CREATE INDEX tbName '(' colNameList ')'
     {
-        $$ = std::make_shared<CreateIndex>(std::move($3), std::move($5));
+        $$.sv_node = std::make_shared<CreateIndex>(std::move($3.sv_str), std::move($5.sv_strs));
     }
     |   DROP INDEX tbName '(' colNameList ')'
     {
-        $$ = std::make_shared<DropIndex>(std::move($3), std::move($5));
+        $$.sv_node = std::make_shared<DropIndex>(std::move($3.sv_str), std::move($5.sv_strs));
     }
     |   SHOW INDEX FROM tbName
     {
-        $$ = std::make_shared<ShowIndex>(std::move($4));
+        $$.sv_node = std::make_shared<ShowIndex>(std::move($4.sv_str));
     }
     |   CREATE STATIC_CHECKPOINT
     {
-        $$ = std::make_shared<CreateStaticCheckpoint>();
+        $$.sv_node = std::make_shared<CreateStaticCheckpoint>();
     }
     ;
 
 dml:
         INSERT INTO tbName VALUES '(' valueList ')'
     {
-        $$ = std::make_shared<InsertStmt>(std::move($3), std::move($6));
+        $$.sv_node = std::make_shared<InsertStmt>(std::move($3.sv_str), std::move($6.sv_vals));
     }
     |   DELETE FROM tbName optWhereClause
     {
-        $$ = std::make_shared<DeleteStmt>(std::move($3), std::move($4));
+        $$.sv_node = std::make_shared<DeleteStmt>(std::move($3.sv_str), std::move($4.sv_conds));
     }
     |   UPDATE tbName SET setClauses optWhereClause
     {
-        $$ = std::make_shared<UpdateStmt>(std::move($2), std::move($4), std::move($5));
+        $$.sv_node = std::make_shared<UpdateStmt>(std::move($2.sv_str), std::move($4.sv_set_clauses), std::move($5.sv_conds));
     }
     |   SELECT selector FROM tableList optWhereClause opt_groupby_clause opt_having_clause opt_order_clause opt_limit_clause
     {
-        // 例如在 SelectStmt 创建时
-        $$ = std::make_shared<SelectStmt>(
-            std::move($2),             // selector
-            std::move($4.tables),      // 表列表
-            std::move($4.jointree),    // 连接树
-            std::move($5),             // where条件
-            std::move($6),             // groupby
-            std::move($7),             // having
-            std::move($8),             // order
-            $9,                        // limit (int，不需要move)
-            std::move($4.aliases)      // 表别名
+        // 创建 SelectStmt
+        $$.sv_node = std::make_shared<SelectStmt>(
+            std::move($2.sv_cols),      // 选择的列
+            std::move($4.sv_table_list.tables),      // 表列表
+            std::move($4.sv_table_list.jointree),    // 连接树
+            std::move($5.sv_conds),             // where条件
+            std::move($6.sv_cols),             // groupby
+            std::move($7.sv_conds),             // having
+            std::move($8.sv_orderby),             // order
+            $9.sv_int,                        // limit (int，不需要move)
+            std::move($4.sv_table_list.aliases)      // 表别名
         );
     }
     ;
@@ -227,86 +236,89 @@ dml:
 fieldList:
         field
     {
-        $$ = std::vector<std::shared_ptr<Field>>{std::move($1)};
+        $$.sv_fields = std::vector<std::shared_ptr<Field>>{std::move($1.sv_field)};
     }
     |   fieldList ',' field
     {
-        $$.emplace_back(std::move($3));
+        $$.sv_fields = std::move($1.sv_fields);
+        $$.sv_fields.emplace_back(std::move($3.sv_field));
     }
     ;
 
 colNameList:
         colName
     {
-        $$ = std::vector<std::string>{std::move($1)}; // 使用 move
+        $$.sv_strs = std::vector<std::string>{std::move($1.sv_str)}; // 使用 move
     }
     | colNameList ',' colName
     {
-        $$.emplace_back(std::move($3)); // 使用 move
+        $$.sv_strs = std::move($1.sv_strs);
+        $$.sv_strs.emplace_back(std::move($3.sv_str)); // 使用 move
     }
     ;
 
 field:
         colName type
     {
-        $$ = std::make_shared<ColDef>(std::move($1), std::move($2));
+        $$.sv_field = std::make_shared<ColDef>(std::move($1.sv_str), std::move($2.sv_type_len));
     }
     ;
 
 type:
         INT
     {
-        $$ = std::make_shared<TypeLen>(SV_TYPE_INT, sizeof(int));
+        $$.sv_type_len = std::make_shared<TypeLen>(SV_TYPE_INT, sizeof(int));
     }
     |   CHAR '(' VALUE_INT ')'
     {
-        $$ = std::make_shared<TypeLen>(SV_TYPE_STRING, $3);
+        $$.sv_type_len = std::make_shared<TypeLen>(SV_TYPE_STRING, $3.sv_int);
     }
     |   FLOAT
     {
-        $$ = std::make_shared<TypeLen>(SV_TYPE_FLOAT, sizeof(float));
+        $$.sv_type_len = std::make_shared<TypeLen>(SV_TYPE_FLOAT, sizeof(float));
     }
     |   DATETIME
     {
-        $$ = std::make_shared<TypeLen>(SV_TYPE_DATETIME, 19);
+        $$.sv_type_len = std::make_shared<TypeLen>(SV_TYPE_DATETIME, 19);
     }
     ;
 
 valueList:
         value
     {
-        $$ = std::vector<std::shared_ptr<Value>>{std::move($1)}; // 使用 move
+        $$.sv_vals = std::vector<std::shared_ptr<Value>>{std::move($1.sv_val)}; // 使用 move
     }
     |   valueList ',' value
     {
-        $$.emplace_back(std::move($3)); // 使用 move
+        $$.sv_vals = std::move($1.sv_vals);
+        $$.sv_vals.emplace_back(std::move($3.sv_val)); // 使用 move
     }
     ;
 
 value:
         VALUE_INT
     {
-        $$ = std::make_shared<IntLit>($1);
+        $$.sv_val = std::make_shared<IntLit>($1.sv_int);
     }
     |   VALUE_FLOAT
     {
         // 浮点数在词法分析阶段已经进行了精度处理
-        $$ = std::make_shared<FloatLit>($1);
+        $$.sv_val = std::make_shared<FloatLit>($1.sv_float);
     }
     |   VALUE_STRING
     {
-        $$ = std::make_shared<StringLit>(std::move($1));
+        $$.sv_val = std::make_shared<StringLit>(std::move($1.sv_str));
     }
     |   VALUE_BOOL
     {
-        $$ = std::make_shared<BoolLit>($1);
+        $$.sv_val = std::make_shared<BoolLit>($1.sv_bool);
     }
     ;
 
 condition:
         col op expr
     {
-        $$ = std::make_shared<BinaryExpr>(std::move($1), $2, std::move($3));
+        $$.sv_cond = std::make_shared<BinaryExpr>(std::move($1.sv_col), $2.sv_comp_op, std::move($3.sv_expr));
     }
     ;
 
@@ -315,7 +327,7 @@ optWhereClause:
         /* epsilon */ { /* ignore*/ }
     |   WHERE whereClause
     {
-        $$ = $2;
+        $$.sv_conds = std::move($2.sv_conds);
     }
     ;
 
@@ -323,7 +335,7 @@ optJoinClause:
         /* epsilon */ { /* ignore*/ }
     |   ON whereClause
     {
-        $$ = $2;
+        $$.sv_conds = std::move($2.sv_conds);
     }
     ;
 
@@ -331,18 +343,19 @@ opt_having_clause:
     /* epsilon */ { /* ignore*/ }
     |   HAVING whereClause
     {
-        $$ = $2;
+        $$.sv_conds = std::move($2.sv_conds);
     }
     ;
 
 whereClause:
         condition
     {
-        $$ = std::vector<std::shared_ptr<BinaryExpr>>{std::move($1)}; // 使用 move
+        $$.sv_conds = std::vector<std::shared_ptr<BinaryExpr>>{std::move($1.sv_cond)}; // 使用 move
     }
     |   whereClause AND condition
     {
-        $$.emplace_back(std::move($3)); // 使用 move
+        $$.sv_conds = std::move($1.sv_conds);
+        $$.sv_conds.emplace_back(std::move($3.sv_cond)); // 使用 move
     }
     ;
 
@@ -350,144 +363,146 @@ whereClause:
 col:
         tbName '.' colName
     {
-        $$ = std::make_shared<Col>(std::move($1), std::move($3));
+        $$.sv_col = std::make_shared<Col>(std::move($1.sv_str), std::move($3.sv_str));
     }
     |   colName
     {
-        $$ = std::make_shared<Col>("", std::move($1));
+        $$.sv_col = std::make_shared<Col>("", std::move($1.sv_str));
     }
     |   colName AS ALIAS
     {
-        $$ = std::make_shared<Col>("", std::move($1));
-        $$->alias = std::move($3);
+        $$.sv_col = std::make_shared<Col>("", std::move($1.sv_str));
+        $$.sv_col->alias = std::move($3.sv_str);
     }
     |   aggCol AS ALIAS
     {
-        $$ = std::move($1);
-        $$->alias = std::move($3);
+        $$.sv_col = std::move($1.sv_col);
+        $$.sv_col->alias = std::move($3.sv_str);
     }
     ;
 
 aggCol:
     SUM '(' col ')'
 {
-    $$ = std::make_shared<Col>(std::move($3->tab_name), std::move($3->col_name), AggFuncType::SUM);
+    $$.sv_col = std::make_shared<Col>(std::move($3.sv_col->tab_name), std::move($3.sv_col->col_name), AggFuncType::SUM);
 }
     |   MIN '(' col ')'
     {
         // 优化后
-        $$ = std::make_shared<Col>(std::move($3->tab_name), std::move($3->col_name), AggFuncType::MIN);
+        $$.sv_col = std::make_shared<Col>(std::move($3.sv_col->tab_name), std::move($3.sv_col->col_name), AggFuncType::MIN);
     }
     |   MAX '(' col ')'
     {
-        $$ = std::make_shared<Col>(std::move($3->tab_name), std::move($3->col_name), AggFuncType::MAX);
+        $$.sv_col = std::make_shared<Col>(std::move($3.sv_col->tab_name), std::move($3.sv_col->col_name), AggFuncType::MAX);
     }
     |   AVG '(' col ')'
     {
-        $$ = std::make_shared<Col>(std::move($3->tab_name), std::move($3->col_name), AggFuncType::AVG);
+        $$.sv_col = std::make_shared<Col>(std::move($3.sv_col->tab_name), std::move($3.sv_col->col_name), AggFuncType::AVG);
     }
     |   COUNT '(' col ')'
     {
-        $$ = std::make_shared<Col>(std::move($3->tab_name), std::move($3->col_name), AggFuncType::COUNT);
+        $$.sv_col = std::make_shared<Col>(std::move($3.sv_col->tab_name), std::move($3.sv_col->col_name), AggFuncType::COUNT);
     }
     |   COUNT '(' '*' ')'
     {
-        $$ = std::make_shared<Col>("", "*", AggFuncType::COUNT);
+        $$.sv_col = std::make_shared<Col>("", "*", AggFuncType::COUNT);
     }
     ;
 
 colList:
         col
     {
-        $$ = std::vector<std::shared_ptr<Col>>{std::move($1)}; // 使用 move
+        $$.sv_cols = std::vector<std::shared_ptr<Col>>{std::move($1.sv_col)}; // 使用 move
     }
     |   colList ',' col
     {
-        $$.emplace_back(std::move($3)); // 使用 move
+        $$.sv_cols = std::move($1.sv_cols);
+        $$.sv_cols.emplace_back(std::move($3.sv_col)); // 使用 move
     }
     ;
 
 op:
         '='
     {
-        $$ = SV_OP_EQ;
+        $$.sv_comp_op = SV_OP_EQ;
     }
     |   '<'
     {
-        $$ = SV_OP_LT;
+        $$.sv_comp_op = SV_OP_LT;
     }
     |   '>'
     {
-        $$ = SV_OP_GT;
+        $$.sv_comp_op = SV_OP_GT;
     }
     |   NEQ
     {
-        $$ = SV_OP_NE;
+        $$.sv_comp_op = SV_OP_NE;
     }
     |   LEQ
     {
-        $$ = SV_OP_LE;
+        $$.sv_comp_op = SV_OP_LE;
     }
     |   GEQ
     {
-        $$ = SV_OP_GE;
+        $$.sv_comp_op = SV_OP_GE;
     }
     |   IN
     {
-	    $$ = SV_OP_IN;
+	    $$.sv_comp_op = SV_OP_IN;
     }
     |   NOT IN
     {
-    	$$ = SV_OP_NOT_IN;
+    	$$.sv_comp_op = SV_OP_NOT_IN;
     }
     ;
 
 expr:
         value
     {
-        $$ = std::static_pointer_cast<Expr>($1);
+        $$.sv_expr = std::static_pointer_cast<Expr>($1.sv_val);
     }
     |   col
     {
-        $$ = std::static_pointer_cast<Expr>($1);
+        $$.sv_expr = std::static_pointer_cast<Expr>($1.sv_col);
     }
     ;
 
 setClauses:
         setClause
     {
-        $$ = std::vector<std::shared_ptr<SetClause>>{std::move($1)}; // 使用 move
+        $$.sv_set_clauses = std::vector<std::shared_ptr<SetClause>>{std::move($1.sv_set_clause)}; // 使用 move
     }
     |   setClauses ',' setClause
     {
-        $$.emplace_back(std::move($3)); // 使用 move
+        $$.sv_set_clauses = std::move($1.sv_set_clauses);
+        $$.sv_set_clauses.emplace_back(std::move($3.sv_set_clause)); // 使用 move
     }
     ;
 
 setClause:
         colName '=' value
     {
-        $$ = std::make_shared<SetClause>(std::move($1), std::move($3), UpdateOp::ASSINGMENT);
+        $$.sv_set_clause = std::make_shared<SetClause>(std::move($1.sv_str), std::move($3.sv_val), UpdateOp::ASSINGMENT);
     }
     |   colName '=' colName value
     {
-        $$ = std::make_shared<SetClause>($1, $4, UpdateOp::SELF_ADD);
+        $$.sv_set_clause = std::make_shared<SetClause>($1.sv_str, $4.sv_val, UpdateOp::SELF_ADD);
     }
     |   colName '=' colName '+' value  // 修复：移除多余的参数
     {
-        $$ = std::make_shared<SetClause>(std::move($1), std::move($5), UpdateOp::SELF_ADD);
+        $$.sv_set_clause = std::make_shared<SetClause>(std::move($1.sv_str), std::move($5.sv_val), UpdateOp::SELF_ADD);
     }
     |   colName '=' colName '-' value
     {
-        $$ = std::make_shared<SetClause>(std::move($1), std::move($5), UpdateOp::SELF_SUB);
+        $$.sv_set_clause = std::make_shared<SetClause>(std::move($1.sv_str), std::move($5.sv_val), UpdateOp::SELF_SUB);
     }
     |   colName '=' colName '*' value
     {
-        $$ = std::make_shared<SetClause>(std::move($1), std::move($5), UpdateOp::SELF_MUT);
+        $$.sv_set_clause = std::make_shared<SetClause>(std::move($1.sv_str), std::move($5.sv_val), UpdateOp::SELF_MUT);
     }
     |   colName '=' colName DIV value
     {
-        $$ = std::make_shared<SetClause>(std::move($1), std::move($5), UpdateOp::SELF_DIV);
+        $$.sv_set_clause = std::make_shared<SetClause>(std::move($1.sv_str), std::move($5.sv_val), UpdateOp::SELF_DIV);
     }
     ;
 
@@ -502,106 +517,106 @@ selector:
 tableList:
         tbName
     {
-        $$.tables = {std::move($1)}; // 使用 move
-        $$.aliases = {""};
-        $$.jointree = {};
+        $$.sv_table_list.tables = {std::move($1.sv_str)}; // 使用 move
+        $$.sv_table_list.aliases = {""};
+        $$.sv_table_list.jointree = {};
     }
     |   tbName ALIAS
     {
-        $$.tables = {std::move($1)}; // 使用 move
-        $$.aliases = {std::move($2)}; // 使用 move
-        $$.jointree = {};
+        $$.sv_table_list.tables = {std::move($1.sv_str)}; // 使用 move
+        $$.sv_table_list.aliases = {std::move($2.sv_str)}; // 使用 move
+        $$.sv_table_list.jointree = {};
     }
     |   tableList ',' tbName
     {
-        $$.tables = std::move($1.tables); // 使用 move
-        $$.aliases = std::move($1.aliases); // 使用 move
-        $$.tables.emplace_back(std::move($3)); // 使用 move
-        $$.aliases.emplace_back("");
-        $$.jointree = std::move($1.jointree); // 使用 move
+        $$.sv_table_list.tables = std::move($1.sv_table_list.tables); // 使用 move
+        $$.sv_table_list.aliases = std::move($1.sv_table_list.aliases); // 使用 move
+        $$.sv_table_list.tables.emplace_back(std::move($3.sv_str)); // 使用 move
+        $$.sv_table_list.aliases.emplace_back("");
+        $$.sv_table_list.jointree = std::move($1.sv_table_list.jointree); // 使用 move
     }
     |   tableList ',' tbName ALIAS
     {
-        $$.tables = std::move($1.tables);     // 使用 move
-        $$.aliases = std::move($1.aliases);   // 使用 move
-        $$.tables.emplace_back(std::move($3)); // 使用 move
-        $$.aliases.emplace_back(std::move($4)); // 使用 move
-        $$.jointree = std::move($1.jointree);  // 使用 move
+        $$.sv_table_list.tables = std::move($1.sv_table_list.tables);     // 使用 move
+        $$.sv_table_list.aliases = std::move($1.sv_table_list.aliases);   // 使用 move
+        $$.sv_table_list.tables.emplace_back(std::move($3.sv_str)); // 使用 move
+        $$.sv_table_list.aliases.emplace_back(std::move($4.sv_str)); // 使用 move
+        $$.sv_table_list.jointree = std::move($1.sv_table_list.jointree);  // 使用 move
     }
     |   tableList JOIN tbName optJoinClause
     {
         auto join_expr = std::make_shared<JoinExpr>(
-            std::move($1.tables.back()),  // left
-            std::move($3),                // right
-            std::move($4),                // conds
+            std::move($1.sv_table_list.tables.back()),  // left
+            std::move($3.sv_str),                // right
+            std::move($4.sv_conds),                // conds
             INNER_JOIN,                   // type
             "",                           // left_alias
             ""                            // right_alias
         );
-        $$.tables = std::move($1.tables);
-        $$.aliases = std::move($1.aliases);
-        $$.tables.emplace_back(std::move($3));
-        $$.aliases.emplace_back("");
-        $$.jointree = std::move($1.jointree);
-        $$.jointree.emplace_back(std::move(join_expr));
+        $$.sv_table_list.tables = std::move($1.sv_table_list.tables);
+        $$.sv_table_list.aliases = std::move($1.sv_table_list.aliases);
+        $$.sv_table_list.tables.emplace_back(std::move($3.sv_str));
+        $$.sv_table_list.aliases.emplace_back("");
+        $$.sv_table_list.jointree = std::move($1.sv_table_list.jointree);
+        $$.sv_table_list.jointree.emplace_back(std::move(join_expr));
     }
     |   tableList JOIN tbName ALIAS optJoinClause
     {
         auto join_expr = std::make_shared<JoinExpr>(
-            std::move($1.tables.back()),  // left
-            std::move($3),                // right
-            std::move($5),                // conds
+            std::move($1.sv_table_list.tables.back()),  // left
+            std::move($3.sv_str),                // right
+            std::move($5.sv_conds),                // conds
             INNER_JOIN,                   // type
             "",                           // left_alias
-            std::move($4)                 // right_alias
+            std::move($4.sv_str)                 // right_alias
         );
-        $$.tables = std::move($1.tables);
-        $$.aliases = std::move($1.aliases);
-        $$.tables.emplace_back(std::move($3));
-        $$.aliases.emplace_back(std::move($4));
-        $$.jointree = std::move($1.jointree);
-        $$.jointree.emplace_back(std::move(join_expr));
+        $$.sv_table_list.tables = std::move($1.sv_table_list.tables);
+        $$.sv_table_list.aliases = std::move($1.sv_table_list.aliases);
+        $$.sv_table_list.tables.emplace_back(std::move($3.sv_str));
+        $$.sv_table_list.aliases.emplace_back(std::move($4.sv_str));
+        $$.sv_table_list.jointree = std::move($1.sv_table_list.jointree);
+        $$.sv_table_list.jointree.emplace_back(std::move(join_expr));
     }
     |   tableList SEMI JOIN tbName optJoinClause
     {
         auto join_expr = std::make_shared<JoinExpr>(
-            std::move($1.tables.back()),  // left
-            std::move($4),                // right
-            std::move($5),                // conds
+            std::move($1.sv_table_list.tables.back()),  // left
+            std::move($4.sv_str),                // right
+            std::move($5.sv_conds),                // conds
             SEMI_JOIN,                    // type
             "",                           // left_alias
             ""                            // right_alias
         );
-        $$.tables = std::move($1.tables);
-        $$.aliases = std::move($1.aliases);
-        $$.tables.emplace_back(std::move($4));
-        $$.aliases.emplace_back("");
-        $$.jointree = std::move($1.jointree);
-        $$.jointree.emplace_back(std::move(join_expr));
+        $$.sv_table_list.tables = std::move($1.sv_table_list.tables);
+        $$.sv_table_list.aliases = std::move($1.sv_table_list.aliases);
+        $$.sv_table_list.tables.emplace_back(std::move($4.sv_str));
+        $$.sv_table_list.aliases.emplace_back("");
+        $$.sv_table_list.jointree = std::move($1.sv_table_list.jointree);
+        $$.sv_table_list.jointree.emplace_back(std::move(join_expr));
     }
     |   tableList SEMI JOIN tbName ALIAS optJoinClause
     {
         auto join_expr = std::make_shared<JoinExpr>(
-            std::move($1.tables.back()),  // left
-            std::move($4),                // right
-            std::move($6),                // conds
+            std::move($1.sv_table_list.tables.back()),  // left
+            std::move($4.sv_str),                // right
+            std::move($6.sv_conds),                // conds
             SEMI_JOIN,                    // type
             "",                           // left_alias
-            std::move($5)                 // right_alias
+            std::move($5.sv_str)                 // right_alias
         );
-        $$.tables = std::move($1.tables);
-        $$.aliases = std::move($1.aliases);
-        $$.tables.emplace_back(std::move($4));
-        $$.aliases.emplace_back(std::move($5));
-        $$.jointree = std::move($1.jointree);
-        $$.jointree.emplace_back(std::move(join_expr));
+        $$.sv_table_list.tables = std::move($1.sv_table_list.tables);
+        $$.sv_table_list.aliases = std::move($1.sv_table_list.aliases);
+        $$.sv_table_list.tables.emplace_back(std::move($4.sv_str));
+        $$.sv_table_list.aliases.emplace_back(std::move($5.sv_str));
+        $$.sv_table_list.jointree = std::move($1.sv_table_list.jointree);
+        $$.sv_table_list.jointree.emplace_back(std::move(join_expr));
     }
     ;
 
 opt_order_clause:
     ORDER BY order_clause
     {
-        $$ = $3;
+        $$.sv_orderby = std::move($3.sv_orderby);
     }
     |   /* epsilon */ { /* ignore*/ }
     ;
@@ -609,18 +624,18 @@ opt_order_clause:
 opt_limit_clause:
     LIMIT VALUE_INT
     {
-        $$ = $2;
+        $$.sv_int = $2.sv_int;
     }
     |   /* epsilon */
     {
-        $$ = -1;
+        $$.sv_int = -1;
     }
     ;
 
 opt_groupby_clause:
     GROUP BY colList
     {
-        $$ = $3;
+        $$.sv_cols = std::move($3.sv_cols);
     }
     |   /* epsilon */ { /* ignore*/ }
     ;
@@ -628,31 +643,31 @@ opt_groupby_clause:
 order_clause:
       order_item
     {
-        $$ = std::make_shared<OrderBy>(std::move($1.first), $1.second);
+        $$.sv_orderby = std::make_shared<OrderBy>(std::move($1.sv_order_item.first), $1.sv_order_item.second);
     }
     |   order_clause ',' order_item
     {
-        $1->addItem(std::move($3.first), $3.second);
-        $$ = std::move($1);  // 使用 move
+        $1.sv_orderby->addItem(std::move($3.sv_order_item.first), $3.sv_order_item.second);
+        $$.sv_orderby = std::move($1.sv_orderby);  // 使用 move
     }
     ;
 
 order_item:
       col opt_asc_desc
     {
-        $$ = std::make_pair(std::move($1), $2);
+        $$.sv_order_item = std::make_pair(std::move($1.sv_col), $2.sv_orderby_dir);
     }
     ;
 
 opt_asc_desc:
-    ASC          { $$ = OrderBy_ASC;     }
-    |  DESC      { $$ = OrderBy_DESC;    }
-    |       { $$ = OrderBy_DEFAULT; }
+    ASC          { $$.sv_orderby_dir = OrderBy_ASC;     }
+    |  DESC      { $$.sv_orderby_dir = OrderBy_DESC;    }
+    |       { $$.sv_orderby_dir = OrderBy_DEFAULT; }
     ;
 
 set_knob_type:
-    ENABLE_NESTLOOP { $$ = ast::SetKnobType::EnableNestLoop; }
-    |   ENABLE_SORTMERGE { $$ = ast::SetKnobType::EnableSortMerge; }
+    ENABLE_NESTLOOP { $$.sv_setKnobType = ast::SetKnobType::EnableNestLoop; }
+    |   ENABLE_SORTMERGE { $$.sv_setKnobType = ast::SetKnobType::EnableSortMerge; }
     ;
 
 tbName: IDENTIFIER;
