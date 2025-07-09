@@ -17,7 +17,7 @@ See the Mulan PSL v2 for more details. */
 
 #include "defs.h"
 
-DiskManager_Final::DiskManager_Final() : fd2pageno_{0}
+DiskManager_Final::DiskManager_Final() : fd2pageno_{0}, aggressive_mode_(false)
 {
     // memset(fd2pageno_, 0, MAX_FD * (sizeof(std::atomic<page_id_t>) / sizeof(char)));
 }
@@ -31,6 +31,11 @@ DiskManager_Final::DiskManager_Final() : fd2pageno_{0}
  */
 void DiskManager_Final::write_page(int fd, page_id_t page_no, const char *offset, int num_bytes)
 {
+    // 激进模式下跳过磁盘写入
+    if (aggressive_mode_.load()) {
+        return;
+    }
+    
     // 1.lseek()定位到文件头，通过(fd,page_no)可以定位指定页面及其在磁盘文件中的偏移量
     // 2.调用write()函数
     // 注意write返回值与num_bytes不等时 throw InternalError("DiskManager_Final::write_page Error");
@@ -50,6 +55,12 @@ void DiskManager_Final::write_page(int fd, page_id_t page_no, const char *offset
  */
 void DiskManager_Final::read_page(int fd, page_id_t page_no, char *offset, int num_bytes)
 {
+    // 激进模式下跳过磁盘读取，直接返回零填充的数据
+    if (aggressive_mode_.load()) {
+        memset(offset, 0, num_bytes);
+        return;
+    }
+    
     // 1.lseek()定位到文件头，通过(fd,page_no)可以定位指定页面及其在磁盘文件中的偏移量
     // 2.调用read()函数
     // 注意read返回值与num_bytes不等时，throw InternalError("DiskManager_Final::read_page Error");

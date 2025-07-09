@@ -229,6 +229,8 @@ public:
 
     IxManager *get_ix_manager() { return ix_manager_; }
 
+    DiskManager_Final *get_disk_manager() { return disk_manager_; }
+
     inline std::shared_ptr<IxIndexHandle> get_index_handle(const std::string &index_name)
     {
         std::shared_lock lock(ihs_latch_);

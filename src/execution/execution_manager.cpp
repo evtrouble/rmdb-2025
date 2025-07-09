@@ -198,6 +198,8 @@ void QlManager::run_cmd_utility(std::shared_ptr<Plan> plan, txn_id_t *txn_id, Co
         sm_manager_->get_bpm()->set_aggressive_mode(true);
         // 设置LogManager的激进模式
         set_log_aggressive_mode(true, context);
+        // 设置DiskManager的激进模式
+        sm_manager_->get_disk_manager()->set_aggressive_mode(true);
         break;
     }
     case T_IoEnable:

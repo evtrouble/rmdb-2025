@@ -123,6 +123,9 @@ public:
 
         static constexpr int MAX_FD = 8192;
 
+        // 设置激进模式
+        void set_aggressive_mode(bool mode) { aggressive_mode_ = mode; }
+
 private:
         // 文件打开列表，用于记录文件是否被打开
         std::unordered_map<std::string, int> path2fd_; //<Page文件磁盘路径,Page_Final fd>哈希表
@@ -132,4 +135,5 @@ private:
         int read_log_fd_ = -1; // WAL日志文件的文件句柄，默认为-1，代表未打开日志文件
         int write_log_fd_ = -1;
         std::atomic<page_id_t> fd2pageno_[MAX_FD]{}; // 文件中已经分配的页面个数，初始值为0
+        std::atomic<bool> aggressive_mode_{false}; // 激进模式标志
 };
