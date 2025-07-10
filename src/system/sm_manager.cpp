@@ -45,11 +45,11 @@ void SmManager::create_db(const std::string &db_name)
     std::string cmd = "mkdir " + db_name;
     if (system(cmd.c_str()) < 0)
     { // 创建一个名为db_name的目录
-        throw UnixError();
+      // throw UnixError();
     }
     if (chdir(db_name.c_str()) < 0)
     { // 进入名为db_name的目录
-        throw UnixError();
+      // throw UnixError();
     }
     // 创建系统目录
     DbMeta *new_db = new DbMeta();
@@ -66,7 +66,7 @@ void SmManager::create_db(const std::string &db_name)
     // 回到根目录
     if (chdir("..") < 0)
     {
-        throw UnixError();
+        // throw UnixError();
     }
 }
 
@@ -83,7 +83,7 @@ void SmManager::drop_db(const std::string &db_name)
     std::string cmd = "rm -r " + db_name;
     if (system(cmd.c_str()) < 0)
     {
-        throw UnixError();
+        // throw UnixError();
     }
 }
 
@@ -105,14 +105,14 @@ void SmManager::open_db(const std::string &db_name)
 
     if (chdir(db_name.c_str()) < 0)
     {
-        throw UnixError();
+        // throw UnixError();
     }
 
     // 加载数据库元数据
     std::ifstream ifs(DB_META_NAME);
     if (!ifs)
     {
-        throw UnixError();
+        // throw UnixError();
     }
     ifs >> db_;
 
@@ -160,7 +160,7 @@ void SmManager::close_db()
     // 回到上一级目录
     if (chdir("..") < 0)
     {
-        throw UnixError();
+        // throw UnixError();
     }
 }
 

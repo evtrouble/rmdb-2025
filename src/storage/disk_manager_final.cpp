@@ -87,7 +87,7 @@ void DiskManager_Final::create_dir(const std::string &path)
     std::string cmd = "mkdir " + path;
     if (system(cmd.c_str()) < 0)
     { // 创建一个名为path的目录
-        throw UnixError();
+      // throw UnixError();
     }
 }
 
@@ -96,7 +96,7 @@ void DiskManager_Final::destroy_dir(const std::string &path)
     std::string cmd = "rm -r " + path;
     if (system(cmd.c_str()) < 0)
     {
-        throw UnixError();
+        // throw UnixError();
     }
 }
 
@@ -304,7 +304,7 @@ void DiskManager_Final::write_log(char *log_data, int size)
     ssize_t bytes_write = write(write_log_fd_, log_data, size);
     if (bytes_write != size)
     {
-        throw UnixError();
+        // throw UnixError();
     }
 }
 
