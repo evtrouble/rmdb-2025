@@ -103,7 +103,6 @@ public:
     void set_enable_nestedloop_join(bool set_val) { enable_nestedloop_join = set_val; }
 
     void set_enable_sortmerge_join(bool set_val) { enable_sortmerge_join = set_val; }
-    QueryColumnRequirement column_requirements_;
 
 private:
     // 查询优化相关函数
@@ -111,7 +110,7 @@ private:
     std::shared_ptr<Plan> physical_optimization(std::shared_ptr<Query> query, Context *context);
 
     // 生成执行计划相关函数
-    std::shared_ptr<Plan> make_one_rel(std::shared_ptr<Query> query, Context *context);
+    std::shared_ptr<Plan> make_one_rel(std::shared_ptr<Query> query, Context *context, const QueryColumnRequirement &column_requirements);
     std::shared_ptr<Plan> generate_agg_plan(const std::shared_ptr<Query> &query, std::shared_ptr<Plan> plan);
     std::shared_ptr<Plan> generate_sort_plan(std::shared_ptr<Query> query, std::shared_ptr<Plan> plan);
     std::shared_ptr<Plan> generate_select_plan(std::shared_ptr<Query> query, Context *context);
@@ -119,7 +118,7 @@ private:
     // 移除这一行：QueryColumnRequirement column_requirements_;
 
     // 列需求分析函数
-    QueryColumnRequirement analyze_column_requirements(std::shared_ptr<Query> query, Context *context);
+    void analyze_column_requirements(std::shared_ptr<Query> query, Context *context, QueryColumnRequirement &requirements);
 
     // 优化器辅助函数
     bool is_single_table_condition(const Condition &cond)
