@@ -1357,7 +1357,7 @@ case 66:
 YY_RULE_SETUP
 #line 133 "lex.l"
 {
-    yylval->sv_str = yytext;
+    yylval->sv_str = new std::string(yytext);
     return IDENTIFIER;
 }
 	YY_BREAK
@@ -1379,7 +1379,7 @@ YY_RULE_SETUP
     double raw_val = strtod(yytext, &endptr);
     // 对浮点数进行精度处理
     yylval->sv_float = std::round(raw_val * FLOAT_PRECISION_MULTIPLIER) / FLOAT_PRECISION_MULTIPLIER;
-    yylval->sv_str = yytext;  // 保存原始文本
+    yylval->sv_str = new std::string(yytext);  // 保存原始文本
     return VALUE_FLOAT;
 }
 	YY_BREAK
@@ -1388,7 +1388,7 @@ case 69:
 YY_RULE_SETUP
 #line 151 "lex.l"
 {
-    yylval->sv_str = std::move(std::string(yytext + 1, strlen(yytext) - 2));
+    yylval->sv_str = new std::string(yytext + 1, strlen(yytext) - 2);
     return VALUE_STRING;
 }
 	YY_BREAK
@@ -1397,7 +1397,7 @@ case 70:
 YY_RULE_SETUP
 #line 155 "lex.l"
 {
-    yylval->sv_str = yytext;
+    yylval->sv_str = new std::string(yytext);
     return VALUE_PATH;
 }
 	YY_BREAK
