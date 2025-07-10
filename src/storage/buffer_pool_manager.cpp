@@ -45,7 +45,6 @@ bool BufferPoolManager::find_victim_page(frame_id_t *frame_id)
 void BufferPoolManager::update_page(Page *page, PageId new_page_id, frame_id_t new_frame_id)
 {
     std::scoped_lock lock{latch_};
-    std::ofstream debug_log("storage_test.log", std::ios::out | std::ios::app);
 
     if (page->is_dirty_)
     {
@@ -56,7 +55,6 @@ void BufferPoolManager::update_page(Page *page, PageId new_page_id, frame_id_t n
     page_table_.erase(page->id_);
     page_table_[new_page_id] = new_frame_id;
     page->id_ = new_page_id;
-    debug_log.close();
 }
 
 /**
