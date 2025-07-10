@@ -17,13 +17,11 @@ See the Mulan PSL v2 for more details. */
  */
 bool BufferPoolManager::find_victim_page(frame_id_t *frame_id)
 {
-    std::ofstream debug_log("storage_test.log", std::ios::out | std::ios::app);
 
     if (!free_list_.empty())
     {
         *frame_id = free_list_.front();
         free_list_.pop_front();
-        debug_log.close();
         return true;
     }
 
@@ -34,7 +32,6 @@ bool BufferPoolManager::find_victim_page(frame_id_t *frame_id)
     else
     {
     }
-    debug_log.close();
     return found;
 }
 
