@@ -41,7 +41,7 @@ void DiskManager::write_page(int fd, page_id_t page_no, const char *offset, int 
     // 定位到对应页面的起始位置
     if (lseek(fd, offset_in_file, SEEK_SET) == -1)
     {
-        throw UnixError();
+        // throw UnixError();
     }
 
     // 写入数据
@@ -68,7 +68,7 @@ void DiskManager::read_page(int fd, page_id_t page_no, char *offset, int num_byt
     size_t offset_in_file = static_cast<size_t>(page_no) * PAGE_SIZE;
     if (lseek(fd, offset_in_file, SEEK_SET) == -1)
     {
-        throw UnixError();
+        // throw UnixError();
     }
     ssize_t bytes_read = read(fd, offset, num_bytes);
     if (bytes_read != num_bytes)
