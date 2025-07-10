@@ -28,7 +28,7 @@ See the Mulan PSL v2 for more details. */
 std::unordered_map<std::string, std::string> Planner::empty_map_;
 
 // 辅助函数：将操作符转换为字符串
-std::string get_op_string(CompOp op)
+std::string_view get_op_string(CompOp op)
 {
     switch (op)
     {
@@ -52,24 +52,34 @@ std::string get_op_string(CompOp op)
 // 辅助函数：将值转换为字符串
 std::string value_to_string(const Value &val)
 {
-    std::stringstream ss;
     switch (val.type)
     {
     case TYPE_INT:
-        ss << val.int_val;
-        break;
+        return std::to_string(val.int_val);
     case TYPE_FLOAT:
-        ss << std::fixed << std::setprecision(2) << val.float_val;
-        break;
+    {
+        std::string result = std::to_string(val.float_val);
+        // 保留2位小数
+        size_t dot_pos = result.find('.');
+        if (dot_pos != std::string::npos && dot_pos + 3 < result.size())
+        {
+            result = result.substr(0, dot_pos + 3);
+        }
+        return result;
+    }
     case TYPE_STRING:
     case TYPE_DATETIME:
-        ss << "'" << val.str_val << "'";
-        break;
-    default:
-        ss << "unknown_type";
-        break;
+    {
+        std::string result;
+        result.reserve(val.str_val.size() + 2);
+        result += "'";
+        result += val.str_val;
+        result += "'";
+        return result;
     }
-    return ss.str();
+    default:
+        return "unknown_type";
+    }
 }
 
 int get_plan_type_priority(const std::shared_ptr<Plan> &plan)
@@ -160,17 +170,25 @@ std::string get_filter_condition_string(const std::shared_ptr<Plan> &plan)
     std::set<std::string> cond_strs_set;
     for (const auto &cond : filter_plan->conds_)
     {
-        std::string cond_str = cond.lhs_col.tab_name + "." + cond.lhs_col.col_name;
-        cond_str += " " + get_op_string(cond.op) + " ";
+        std::string cond_str;
+        cond_str.reserve(64); // 预估条件字符串长度
+        cond_str += cond.lhs_col.tab_name;
+        cond_str += ".";
+        cond_str += cond.lhs_col.col_name;
+        cond_str += " ";
+        cond_str += get_op_string(cond.op);
+        cond_str += " ";
         if (cond.is_rhs_val)
         {
             cond_str += value_to_string(cond.rhs_val);
         }
         else
         {
-            cond_str += cond.rhs_col.tab_name + "." + cond.rhs_col.col_name;
+            cond_str += cond.rhs_col.tab_name;
+            cond_str += ".";
+            cond_str += cond.rhs_col.col_name;
         }
-        cond_strs_set.insert(cond_str);
+        cond_strs_set.insert(std::move(cond_str));
     }
 
     // 预分配容量优化字符串拼接
@@ -208,7 +226,12 @@ std::string get_project_columns_string(const std::shared_ptr<Plan> &plan)
     std::set<std::string> col_strs_set;
     for (const auto &col : proj_plan->sel_cols_)
     {
-        col_strs_set.insert(col.tab_name + "." + col.col_name);
+        std::string col_str;
+        col_str.reserve(col.tab_name.size() + col.col_name.size() + 1);
+        col_str += col.tab_name;
+        col_str += ".";
+        col_str += col.col_name;
+        col_strs_set.insert(std::move(col_str));
     }
 
     // 预分配容量优化字符串拼接
@@ -291,27 +314,38 @@ std::shared_ptr<ScanPlan> extract_scan_plan(const std::shared_ptr<Plan> &plan)
     if (!plan)
         return nullptr;
 
-    // 如果是ScanPlan，直接返回
-    auto scan_plan = std::dynamic_pointer_cast<ScanPlan>(plan);
-    if (scan_plan)
+    const Plan *current = plan.get();
+    while (current)
     {
-        return scan_plan;
+        switch (current->tag)
+        {
+        case T_SeqScan:
+        case T_IndexScan:
+            return std::static_pointer_cast<ScanPlan>(plan);
+        case T_Filter:
+        {
+            auto filter_plan = static_cast<const FilterPlan *>(current);
+            if (filter_plan->subplan_)
+            {
+                current = filter_plan->subplan_.get();
+                continue;
+            }
+            return nullptr;
+        }
+        case T_Projection:
+        {
+            auto projection_plan = static_cast<const ProjectionPlan *>(current);
+            if (projection_plan->subplan_)
+            {
+                current = projection_plan->subplan_.get();
+                continue;
+            }
+            return nullptr;
+        }
+        default:
+            return nullptr;
+        }
     }
-
-    // 如果是FilterPlan，递归提取其子计划
-    auto filter_plan = std::dynamic_pointer_cast<FilterPlan>(plan);
-    if (filter_plan && filter_plan->subplan_)
-    {
-        return extract_scan_plan(filter_plan->subplan_);
-    }
-
-    // 如果是ProjectionPlan，递归提取其子计划
-    auto projection_plan = std::dynamic_pointer_cast<ProjectionPlan>(plan);
-    if (projection_plan && projection_plan->subplan_)
-    {
-        return extract_scan_plan(projection_plan->subplan_);
-    }
-
     return nullptr;
 }
 std::shared_ptr<Plan> create_ordered_join(
@@ -332,50 +366,43 @@ std::shared_ptr<Plan> create_ordered_join(
 }
 void QueryColumnRequirement::calculate_layered_requirements()
 {
-    // 1. 扫描层：需要所有涉及的列
-    std::set<TabCol> all_cols;
-    all_cols.insert(select_cols.begin(), select_cols.end());
-    all_cols.insert(join_cols.begin(), join_cols.end());
-    all_cols.insert(where_cols.begin(), where_cols.end());
-    all_cols.insert(groupby_cols.begin(), groupby_cols.end());
-    all_cols.insert(having_cols.begin(), having_cols.end());
-    all_cols.insert(orderby_cols.begin(), orderby_cols.end());
-
-    // 按表分组扫描层需要的列
+    // 清理之前的结果
     scan_level_cols.clear();
-    for (const auto &col : all_cols)
-    {
-        scan_level_cols[col.tab_name].emplace(col);
-    }
+    post_filter_cols.clear();
+    final_cols.clear();
+
+    // 1. 直接按表分组扫描层需要的列，避免创建临时all_cols
+    auto insert_cols_by_table = [](const std::set<TabCol> &cols, std::map<std::string, std::set<TabCol>> &target) {
+        for (const auto &col : cols) {
+            target[col.tab_name].emplace(col);
+        }
+    };
+
+    insert_cols_by_table(select_cols, scan_level_cols);
+    insert_cols_by_table(join_cols, scan_level_cols);
+    insert_cols_by_table(where_cols, scan_level_cols);
+    insert_cols_by_table(groupby_cols, scan_level_cols);
+    insert_cols_by_table(having_cols, scan_level_cols);
+    insert_cols_by_table(orderby_cols, scan_level_cols);
 
     // 2. 过滤后层：去掉只在WHERE中使用的列
-    post_filter_cols.clear();
     for (const auto &[table_name, table_cols] : scan_level_cols)
     {
+        auto &post_filter_table_cols = post_filter_cols[table_name];
         for (const auto &col : table_cols)
         {
             if (!is_where_only_column(col))
             {
-                post_filter_cols[table_name].insert(col);
+                post_filter_table_cols.emplace(col);
             }
         }
     }
 
-    // 3. 连接后层：当前与过滤后相同（可以后续扩展）
-    // post_join_cols = post_filter_cols;
-
-    // 4. 最终层：只保留SELECT、GROUP BY、HAVING、ORDER BY需要的列
-    final_cols.clear();
-    std::set<TabCol> final_needed_cols;
-    final_needed_cols.insert(select_cols.begin(), select_cols.end());
-    final_needed_cols.insert(groupby_cols.begin(), groupby_cols.end());
-    final_needed_cols.insert(having_cols.begin(), having_cols.end());
-    final_needed_cols.insert(orderby_cols.begin(), orderby_cols.end());
-
-    for (const auto &col : final_needed_cols)
-    {
-        final_cols[col.tab_name].insert(col);
-    }
+    // 3. 最终层：直接按表分组最终需要的列，避免创建临时final_needed_cols
+    insert_cols_by_table(select_cols, final_cols);
+    insert_cols_by_table(groupby_cols, final_cols);
+    insert_cols_by_table(having_cols, final_cols);
+    insert_cols_by_table(orderby_cols, final_cols);
 }
 static const std::map<CompOp, CompOp> swap_op = {
     {OP_EQ, OP_EQ},
@@ -396,6 +423,7 @@ std::pair<IndexMeta *, int> Planner::get_index_cols(const std::string &tab_name,
 
     // 用于存储条件列的集合
     std::unordered_map<std::string, bool> conds_cols_;
+    conds_cols_.reserve(curr_conds.size());
     // 遍历当前条件
     for (const auto &cond : curr_conds)
     {
@@ -403,8 +431,12 @@ std::pair<IndexMeta *, int> Planner::get_index_cols(const std::string &tab_name,
         if (cond.is_rhs_val /* && cond.lhs_col.tab_name == tab_name*/ && cond.op != CompOp::OP_NE)
         {
             // 将列名加入集合
-            auto iter = conds_cols_.try_emplace(cond.lhs_col.col_name, false).first;
-            iter->second = iter->second || (cond.op != CompOp::OP_EQ);
+            bool is_range_op = (cond.op != CompOp::OP_EQ);
+            auto [iter, inserted] = conds_cols_.try_emplace(cond.lhs_col.col_name, is_range_op);
+            if (!inserted)
+            {
+                iter->second = iter->second || is_range_op;
+            }
         }
     }
 
@@ -583,7 +615,6 @@ std::unordered_map<std::string, size_t> calculate_table_cardinalities(const std:
             }
 
             table_cardinalities[table] = file_handle->get_approximate_num();
-
         }
         catch (const std::exception &e)
         {
@@ -600,6 +631,7 @@ std::shared_ptr<Plan> Planner::make_one_rel(std::shared_ptr<Query> query, Contex
 
     // 为每个表创建基础扫描计划
     std::vector<std::shared_ptr<Plan>> table_plans;
+    table_plans.reserve(query->tables.size());
     std::vector<bool> table_used(query->tables.size(), false); // 跟踪哪些表已被使用
 
     for (size_t i = 0; i < query->tables.size(); ++i)
@@ -771,6 +803,7 @@ std::shared_ptr<Plan> Planner::make_one_rel(std::shared_ptr<Query> query, Contex
 
         // 2. 创建初始连接
         std::vector<Condition> join_conds;
+        join_conds.reserve(query->join_conds.size());
         for (const auto &cond : query->join_conds)
         {
             if (!cond.is_rhs_val)
@@ -814,6 +847,7 @@ std::shared_ptr<Plan> Planner::make_one_rel(std::shared_ptr<Query> query, Contex
 
                 // 收集与当前表相关的连接条件
                 std::vector<Condition> curr_conds;
+                curr_conds.reserve(query->join_conds.size());
                 for (const auto &cond : query->join_conds)
                 {
                     if (!cond.is_rhs_val)
@@ -990,15 +1024,15 @@ std::shared_ptr<Plan> Planner::do_planner(std::shared_ptr<Query> query, Context 
         auto x = std::static_pointer_cast<ast::CreateTable>(query->parse);
         std::vector<ColDef> col_defs;
         col_defs.reserve(x->fields.size());
-        for (auto &field : x->fields)
+        for (const auto &field : x->fields)
         {
             if (field->Nodetype() == ast::TreeNodeType::ColDef)
             {
                 auto sv_col_def = std::static_pointer_cast<ast::ColDef>(field);
-                ColDef col_def = {.name = std::move(sv_col_def->col_name),
-                                  .type = interp_sv_type(sv_col_def->type_len->type),
-                                  .len = sv_col_def->type_len->len};
-                col_defs.emplace_back(std::move(col_def));
+                col_defs.emplace_back(ColDef{
+                    .name = sv_col_def->col_name,
+                    .type = interp_sv_type(sv_col_def->type_len->type),
+                    .len = sv_col_def->type_len->len});
             }
             else
             {
@@ -1108,15 +1142,18 @@ void Planner::analyze_column_requirements(std::shared_ptr<Query> query, Context 
         return;
     }
 
-    auto select_stmt = std::static_pointer_cast<ast::SelectStmt>(query->parse);
+    const auto select_stmt = std::static_pointer_cast<ast::SelectStmt>(query->parse);
 
+    // 1. 分析SELECT子句中需要的列
     requirements.select_cols.insert(query->cols.begin(), query->cols.end());
 
     // 2. 分析JOIN条件中需要的列
     for (const auto &cond : query->join_conds)
     {
         requirements.join_cols.emplace(cond.lhs_col);
-        requirements.join_cols.emplace(cond.rhs_col);
+        if (!cond.is_rhs_val) {
+            requirements.join_cols.emplace(cond.rhs_col);
+        }
     }
 
     // 3. 分析WHERE条件中需要的列
@@ -1128,29 +1165,31 @@ void Planner::analyze_column_requirements(std::shared_ptr<Query> query, Context 
         }
     }
 
-    // 4. 分析GROUP BY子句中需要的列
+    // 4. 分析GROUP BY子句中需要的列（提前退出优化）
     if (select_stmt->has_groupby)
     {
         requirements.groupby_cols.insert(query->groupby.begin(), query->groupby.end());
     }
 
-    // 5. 分析HAVING子句中需要的列
-    for (const auto &cond : query->having_conds)
+    // 5. 分析HAVING子句中需要的列（提前退出优化）
+    if (!query->having_conds.empty())
     {
-        requirements.having_cols.insert(cond.lhs_col);
-        if (!cond.is_rhs_val)
+        for (const auto &cond : query->having_conds)
         {
-            requirements.having_cols.insert(cond.rhs_col);
+            requirements.having_cols.emplace(cond.lhs_col);
+            if (!cond.is_rhs_val)
+            {
+                requirements.having_cols.emplace(cond.rhs_col);
+            }
         }
     }
 
-    // 6. 分析ORDER BY子句中需要的列
-    if (select_stmt->has_sort)
+    // 6. 分析ORDER BY子句中需要的列（提前退出优化）
+    if (select_stmt->has_sort && !select_stmt->order->cols.empty())
     {
         for (const auto &order_col : select_stmt->order->cols)
         {
-            TabCol tab_col(order_col->tab_name, order_col->col_name);
-            requirements.orderby_cols.emplace(std::move(tab_col));
+            requirements.orderby_cols.emplace(order_col->tab_name, order_col->col_name);
         }
     }
 
@@ -1172,10 +1211,14 @@ std::vector<TabCol> Planner::get_table_all_cols(const std::string &table_name, s
     // 从sm_manager_获取表的列信息
     const auto &sel_tab_cols = sm_manager_->db_.get_table(table_name).cols;
 
+    // 预估容量，减少重新分配
+    size_t visible_cols_count = sel_tab_cols.size() - hidden_column_count;
+    table_cols.reserve(visible_cols_count);
+
     // 跳过隐藏列，将ColMeta转换为TabCol
     for (auto it = sel_tab_cols.begin() + hidden_column_count; it != sel_tab_cols.end(); ++it)
     {
-        table_cols.emplace_back(TabCol{table_name, it->name});
+        table_cols.emplace_back(table_name, it->name);
     }
 
     return table_cols;
