@@ -48,17 +48,11 @@ struct TabCol
             return x.tab_name < y.tab_name;
         if (x.col_name != y.col_name)
             return x.col_name < y.col_name;
-        if (x.aggFuncType != y.aggFuncType)
-            return x.aggFuncType < y.aggFuncType;
+
         return x.alias < y.alias;
     }
 
     // 添加相等比较
-    friend bool operator==(const TabCol &x, const TabCol &y)
-    {
-        return std::tie(x.tab_name, x.col_name, x.aggFuncType, x.alias) ==
-               std::tie(y.tab_name, y.col_name, y.aggFuncType, y.alias);
-    }
 };
 inline int parse_int(const std::string &str)
 {

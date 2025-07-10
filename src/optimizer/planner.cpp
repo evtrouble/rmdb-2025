@@ -599,11 +599,9 @@ std::shared_ptr<Query> Planner::logical_optimization(std::shared_ptr<Query> quer
 std::shared_ptr<Plan> Planner::physical_optimization(std::shared_ptr<Query> query, Context *context)
 {
     // 在顶层计算一次 QueryColumnRequirement
-    QueryColumnRequirement column_requirements;
-    analyze_column_requirements(query, context, column_requirements);
-
-    // 将计算好的 column_requirements 传递给需要的函数
-    std::shared_ptr<Plan> plan = make_one_rel(query, context, column_requirements);
+    column_requirements_ = analyze_column_requirements(query, context);
+    // 生成基本的查询计划
+    std::shared_ptr<Plan> plan = make_one_rel(query, context);
 
     // 处理聚合函数
     plan = generate_agg_plan(query, std::move(plan));
@@ -667,7 +665,7 @@ std::unordered_map<std::string, size_t> calculate_table_cardinalities(const std:
     return table_cardinalities;
 }
 
-std::shared_ptr<Plan> Planner::make_one_rel(std::shared_ptr<Query> query, Context *context, const QueryColumnRequirement &column_requirements)
+std::shared_ptr<Plan> Planner::make_one_rel(std::shared_ptr<Query> query, Context *context)
 {
     // 预先计算所有表的基数
     auto table_cardinalities = calculate_table_cardinalities(query->tables, sm_manager_);
@@ -720,7 +718,7 @@ std::shared_ptr<Plan> Planner::make_one_rel(std::shared_ptr<Query> query, Contex
         // 只有在非 SELECT * 查询时才添加投影节点,单表不添加
         if (!context->hasIsStarFlag() && query->tables.size() > 1)
         {
-            auto post_filter_cols = column_requirements.get_post_filter_cols(table);
+            auto post_filter_cols = column_requirements_.get_post_filter_cols(table);
             if (post_filter_cols.size())
             {
                 // 转换为vector并按字母顺序排序
@@ -1171,15 +1169,15 @@ std::shared_ptr<Plan> Planner::do_planner(std::shared_ptr<Query> query, Context 
     return nullptr;
 }
 
-void Planner::analyze_column_requirements(std::shared_ptr<Query> query, Context *context, QueryColumnRequirement &requirements)
+QueryColumnRequirement Planner::analyze_column_requirements(std::shared_ptr<Query> query, Context *context)
 {
     // 清空输入的requirements（如果需要）
-    requirements.clear();
+    QueryColumnRequirement requirements;
 
     // 如果不是SELECT语句，直接返回
     if (!query || !query->parse || query->parse->Nodetype() != ast::TreeNodeType::SelectStmt)
     {
-        return;
+        return requirements;
     }
 
     auto select_stmt = std::static_pointer_cast<ast::SelectStmt>(query->parse);
@@ -1230,6 +1228,7 @@ void Planner::analyze_column_requirements(std::shared_ptr<Query> query, Context 
 
     // 合并所有中间分析数据到最终结果
     requirements.calculate_layered_requirements();
+    return requirements;
 }
 
 std::vector<TabCol> Planner::get_table_all_cols(const std::string &table_name, std::vector<TabCol> &table_cols, Context *context)

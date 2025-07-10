@@ -25,6 +25,10 @@ See the Mulan PSL v2 for more details. */
 #include "record/rm_file_handle_final.h"
 #include <memory>
 #include <vector>
+bool operator==(const TabCol &lhs, const TabCol &rhs)
+{
+    return lhs.tab_name == rhs.tab_name && lhs.col_name == rhs.col_name;
+}
 
 class Optimizer
 {
