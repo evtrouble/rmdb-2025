@@ -31,18 +31,18 @@ public:
   explicit Transaction(txn_id_t txn_id, TransactionManager *txn_manager, IsolationLevel isolation_level = IsolationLevel::SERIALIZABLE)
       : state_(TransactionState::DEFAULT), isolation_level_(isolation_level), txn_id_(txn_id), txn_manager_(txn_manager)
   {
-    write_set_ = std::make_shared<std::deque<WriteRecord *>>();
-    write_index_set_ = std::make_shared<std::deque<WriteRecord *>>();
-    lock_set_ = std::make_shared<std::unordered_set<LockDataId>>();
-    index_latch_page_set_ = std::make_shared<std::deque<Page_Final *>>();
-    index_deleted_page_set_ = std::make_shared<std::deque<Page_Final *>>();
+    write_set_ = std::make_unique<std::deque<WriteRecord *>>();
+    write_index_set_ = std::make_unique<std::deque<WriteRecord *>>();
+    lock_set_ = std::make_unique<std::unordered_set<LockDataId>>();
+    index_latch_page_set_ = std::make_unique<std::deque<Page_Final *>>();
+    index_deleted_page_set_ = std::make_unique<std::deque<Page_Final *>>();
     prev_lsn_ = INVALID_LSN;
     thread_id_ = std::this_thread::get_id();
   }
 
   explicit Transaction(TransactionManager *txn_manager)
       : commit_ts_{0}, ref_count_{0}, txn_manager_(txn_manager) {
-        index_latch_page_set_ = std::make_shared<std::deque<Page_Final *>>();
+        index_latch_page_set_ = std::unique_ptr<std::deque<Page_Final *>>();
       }
 
   ~Transaction() = default;
@@ -65,20 +65,20 @@ public:
   inline lsn_t get_prev_lsn() { return prev_lsn_; }
   inline void set_prev_lsn(lsn_t prev_lsn) { prev_lsn_ = prev_lsn; }
 
-  inline std::shared_ptr<std::deque<WriteRecord *>> get_write_set() { return write_set_; }
+  inline std::unique_ptr<std::deque<WriteRecord *>>& get_write_set() { return write_set_; }
   inline void append_write_record(WriteRecord *write_record) { write_set_->push_back(write_record); }
-  inline std::shared_ptr<std::deque<WriteRecord *>> get_write_index_set() { return write_index_set_; }
+  inline std::unique_ptr<std::deque<WriteRecord *>>& get_write_index_set() { return write_index_set_; }
   inline void append_write_index_record(WriteRecord *write_record) { write_index_set_->push_back(write_record); }
 
-  inline std::shared_ptr<std::deque<Page_Final *>> get_index_deleted_page_set() { return index_deleted_page_set_; }
+  inline std::unique_ptr<std::deque<Page_Final *>>& get_index_deleted_page_set() { return index_deleted_page_set_; }
   inline void append_index_deleted_page(Page_Final *page) { index_deleted_page_set_->push_back(page); }
 
-  inline std::shared_ptr<std::deque<Page_Final *>> get_index_latch_page_set() { return index_latch_page_set_; }
+  inline std::unique_ptr<std::deque<Page_Final *>>& get_index_latch_page_set() { return index_latch_page_set_; }
   inline void append_index_latch_page_set(Page_Final *page) { index_latch_page_set_->push_back(page); }
 
   // inline TimestampRef *get_timestame_ref() { return ref; }
   inline void set_commit_ts(timestamp_t commit_ts) { commit_ts_ = commit_ts; }
-  inline std::shared_ptr<std::unordered_set<LockDataId>> get_lock_set() { return lock_set_; }
+  inline std::unique_ptr<std::unordered_set<LockDataId>>& get_lock_set() { return lock_set_; }
   inline void append_lock_set(LockDataId& lock_id) { lock_set_->emplace(std::move(lock_id)); }
 
   // inline timestamp_t get_read_ts() const { return read_ts_; }
@@ -107,11 +107,11 @@ private:
   txn_id_t txn_id_;                // 事务的ID，唯一标识符
   timestamp_t start_ts_;           // 事务的开始时间戳
 
-  std::shared_ptr<std::deque<WriteRecord *>> write_set_;       // 事务包含的所有写操作
-  std::shared_ptr<std::deque<WriteRecord *>> write_index_set_;       // 事务包含的所有索引写操作
-  std::shared_ptr<std::unordered_set<LockDataId>> lock_set_;   // 事务申请的所有锁
-  std::shared_ptr<std::deque<Page_Final *>> index_latch_page_set_;   // 维护事务执行过程中加锁的索引页面
-  std::shared_ptr<std::deque<Page_Final *>> index_deleted_page_set_; // 维护事务执行过程中删除的索引页面
+  std::unique_ptr<std::deque<WriteRecord *>> write_set_;       // 事务包含的所有写操作
+  std::unique_ptr<std::deque<WriteRecord *>> write_index_set_;       // 事务包含的所有索引写操作
+  std::unique_ptr<std::unordered_set<LockDataId>> lock_set_;   // 事务申请的所有锁
+  std::unique_ptr<std::deque<Page_Final *>> index_latch_page_set_;   // 维护事务执行过程中加锁的索引页面
+  std::unique_ptr<std::deque<Page_Final *>> index_deleted_page_set_; // 维护事务执行过程中删除的索引页面
 
   // std::atomic<timestamp_t> read_ts_{0};
   /** 提交时间戳 */

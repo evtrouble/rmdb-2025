@@ -59,7 +59,7 @@ void RecoveryManager::redo()
                 break; // 事务不存在，可能是日志损坏，跳过
             }
             auto &txn = it->second;
-            auto write_set = txn->get_write_set();
+            auto &write_set = txn->get_write_set();
             for (auto write_record : *write_set)
             {
                 delete write_record; // 清理写集中的记录
@@ -76,7 +76,7 @@ void RecoveryManager::redo()
                 break; // 事务不存在，跳过
             }
             auto &txn = it->second;
-            auto write_set = txn->get_write_set();
+            auto &write_set = txn->get_write_set();
             while (write_set->size())
             {
                 auto write_record = write_set->back();
@@ -215,7 +215,7 @@ void RecoveryManager::undo()
 {
     for (auto &[txn_id, txn] : temp_txns_)
     {
-        auto write_set = txn->get_write_set();
+        auto& write_set = txn->get_write_set();
         while (write_set->size())
         {
             auto write_record = write_set->back();
