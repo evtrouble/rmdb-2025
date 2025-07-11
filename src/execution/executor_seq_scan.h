@@ -70,9 +70,9 @@ private:
     }
 
 public:
-    SeqScanExecutor(SmManager *sm_manager, const std::string &tab_name, const std::vector<Condition> &conds,
+    SeqScanExecutor(SmManager *sm_manager, std::string &tab_name, std::vector<Condition> &conds,
                     Context *context) : AbstractExecutor(context), tab_name_(std::move(tab_name)),
-                                        fed_conds_(conds), sm_manager_(sm_manager)
+                                        fed_conds_(std::move(conds)), sm_manager_(sm_manager)
     {
         tab_ = sm_manager_->db_.get_table(tab_name_);
         fh_ = sm_manager_->get_table_handle(tab_name_);

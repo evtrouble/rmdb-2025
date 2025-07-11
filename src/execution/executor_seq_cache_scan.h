@@ -77,7 +77,7 @@ private:
     }
 
 public:
-    SeqCacheScanExecutor(SmManager *sm_manager, const std::string &tab_name, const std::vector<Condition> &conds,
+    SeqCacheScanExecutor(SmManager *sm_manager, std::string &tab_name, std::vector<Condition> &conds,
                          Context *context) : AbstractExecutor(context), tab_name_(std::move(tab_name)),
                                              fed_conds_(std::move(conds)), sm_manager_(sm_manager)
     {

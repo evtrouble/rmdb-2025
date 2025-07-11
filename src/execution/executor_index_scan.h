@@ -34,7 +34,7 @@ private:
     int max_match_col_count_; // 最大匹配列数
 
 public:
-    IndexScanExecutor(SmManager *sm_manager, const std::string &tab_name, const std::vector<Condition> &conds, const IndexMeta &index_meta,
+    IndexScanExecutor(SmManager *sm_manager, std::string &tab_name, std::vector<Condition> &conds, IndexMeta &index_meta,
                       int max_match_col_count, Context *context) : AbstractExecutor(context), sm_manager_(sm_manager),
                                                                    tab_name_(std::move(tab_name)), fed_conds_(std::move(conds)), index_meta_(std::move(index_meta)), max_match_col_count_(max_match_col_count)
     {
