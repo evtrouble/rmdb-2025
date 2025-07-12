@@ -50,22 +50,21 @@ bool is_valid_datetime_format(const std::string &datetime_str)
  * @return {shared_ptr<Query>} Query
  */
 // 在 do_analyze 函数中修复所有 check_column 调用
-std::shared_ptr<Query> Analyze::do_analyze(std::shared_ptr<ast::TreeNode> parse, Context *context)
+std::unique_ptr<Query> Analyze::do_analyze(std::unique_ptr<ast::TreeNode>& parse, Context *context)
 {
-    std::shared_ptr<Query> query = std::make_shared<Query>();
+    auto query = std::make_unique<Query>();
     std::unordered_map<std::string, TabCol> alias_to_col;
-
-    // 将 table_alias_map_ 改为局部变量
-    std::unordered_map<std::string, std::string> table_alias_map;
+    auto &table_alias_map = query->table_alias_map;
 
     switch (parse->Nodetype())
     {
     case ast::TreeNodeType::SelectStmt:
     {
-        auto x = std::static_pointer_cast<ast::SelectStmt>(parse);
+        auto x = static_cast<ast::SelectStmt*>(parse.get());
         query->tables = x->tabs;
 
         // 建立表别名映射关系,别名->实际表名
+        table_alias_map.reserve(query->tables.size());
         for (size_t i = 0; i < query->tables.size(); ++i)
         {
             std::string &table_name = query->tables[i];
@@ -75,12 +74,10 @@ std::shared_ptr<Query> Analyze::do_analyze(std::shared_ptr<ast::TreeNode> parse,
             }
             if (x->tab_aliases.size() > i && !x->tab_aliases[i].empty())
             {
-                std::string &alias = x->tab_aliases[i];
-                table_alias_map.emplace(alias, table_name);
+                table_alias_map.emplace(x->tab_aliases[i], table_name);
             }
             table_alias_map.emplace(table_name, table_name);
         }
-        query->table_alias_map = table_alias_map;
 
         // 处理target list，在target list中添加上表名，例如 a.id
         query->cols.reserve(x->cols.size());
@@ -88,14 +85,10 @@ std::shared_ptr<Query> Analyze::do_analyze(std::shared_ptr<ast::TreeNode> parse,
         {
             TabCol col(sv_sel_col.tab_name, sv_sel_col.col_name, sv_sel_col.agg_type, sv_sel_col.alias);
             query->cols.emplace_back(col);
-            if (ast::AggFuncType::NO_TYPE != sv_sel_col.agg_type)
-            {
-                x->has_agg = true;
-            }
             // 记录别名映射
             if (sv_sel_col.alias.size())
             {
-                alias_to_col[sv_sel_col.alias] = col;
+                alias_to_col.emplace(sv_sel_col.alias, std::move(col));
             }
         }
 
@@ -308,7 +301,7 @@ std::shared_ptr<Query> Analyze::do_analyze(std::shared_ptr<ast::TreeNode> parse,
     break;
     case ast::TreeNodeType::UpdateStmt:
     {
-        auto x = std::static_pointer_cast<ast::UpdateStmt>(parse);
+        auto x = static_cast<ast::UpdateStmt*>(parse.get());
         if (!sm_manager_->db_.is_table(x->tab_name))
         {
             throw TableNotFoundError(x->tab_name);
@@ -361,19 +354,14 @@ std::shared_ptr<Query> Analyze::do_analyze(std::shared_ptr<ast::TreeNode> parse,
     break;
     case ast::TreeNodeType::DeleteStmt:
     {
-        auto x = std::static_pointer_cast<ast::DeleteStmt>(parse);
-
-        // 为 DeleteStmt 创建空的 table_alias_map
-        std::unordered_map<std::string, std::string> delete_table_alias_map;
-        delete_table_alias_map.emplace(x->tab_name, x->tab_name);
-
+        auto x = static_cast<ast::DeleteStmt*>(parse.get());
         get_clause(x->conds, query->conds);
-        check_clause({x->tab_name}, query->conds, false, context, delete_table_alias_map);
+        check_clause({x->tab_name}, query->conds, false, context, table_alias_map);
     }
     break;
     case ast::TreeNodeType::InsertStmt:
     {
-        auto x = std::static_pointer_cast<ast::InsertStmt>(parse);
+        auto x = static_cast<ast::InsertStmt*>(parse.get());
         // query->tables = {x->tab_name};
 
         if (!sm_manager_->db_.is_table(x->tab_name))
@@ -418,7 +406,7 @@ std::shared_ptr<Query> Analyze::do_analyze(std::shared_ptr<ast::TreeNode> parse,
     break;
     case ast::TreeNodeType::ExplainStmt:
     {
-        auto x = std::static_pointer_cast<ast::ExplainStmt>(parse);
+        auto x = static_cast<ast::ExplainStmt*>(parse.get());
         query->sub_query = do_analyze(x->query, context);
     }
     break;
