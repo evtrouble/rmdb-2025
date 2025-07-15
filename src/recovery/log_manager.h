@@ -481,6 +481,7 @@ public:
 
     char buffer_[LOG_BUFFER_SIZE + 1];
     int offset_; // 写入log的offset
+    std::mutex latch_;
 };
 
 /* 日志管理器，负责把日志写入日志缓冲区，以及把日志缓冲区中的内容写入磁盘中 */
@@ -527,7 +528,7 @@ private:
     std::mutex flush_mutex_;           // 刷盘操作的互斥锁
     std::condition_variable flush_cv_; // 用于唤醒刷盘线程
     
-    lsn_t persist_lsn_;                // 记录已经持久化到磁盘中的最后一条日志的日志号
+    std::atomic<lsn_t> persist_lsn_;                // 记录已经持久化到磁盘中的最后一条日志的日志号
     DiskManager *disk_manager_;
     BufferPoolManager *buffer_pool_manager_;
     std::thread flush_thread_;          // 异步刷盘线程

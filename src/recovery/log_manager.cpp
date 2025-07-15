@@ -12,142 +12,122 @@ See the Mulan PSL v2 for more details. */
 #include <unordered_set>
 #include "log_manager.h"
 #include "transaction/transaction_manager.h"
-
-/**
- * @description: 添加日志记录到日志缓冲区中，并返回日志记录号
- * @param {LogRecord*} log_record 要写入缓冲区的日志记录
- * @return {lsn_t} 返回该日志的日志记录号
- */
-lsn_t LogManager::add_log_to_buffer(LogRecord *log_record)
-{
-    std::lock_guard lock(latch_);
+// 移除全局锁，使用缓冲区锁
+lsn_t LogManager::add_log_to_buffer(LogRecord* log_record) {
+    // 直接调用无锁版本（现在实际有缓冲区锁）
     return add_log_to_buffer_without_lock(log_record);
 }
 
-lsn_t LogManager::add_log_to_buffer_without_lock(LogRecord *log_record)
-{
-    LogBuffer* active_buffer = &log_buffers_[active_buffer_index_];
+lsn_t LogManager::add_log_to_buffer_without_lock(LogRecord* log_record) {
+    int current_index = active_buffer_index_.load(std::memory_order_acquire);
+    LogBuffer* active_buffer = &log_buffers_[current_index];
     
-    // 如果当前缓冲区空间不足，触发缓冲区交换
-    if(active_buffer->is_full(log_record->log_tot_len_)){
+    // 在缓冲区锁保护下检查空间
+    std::lock_guard buffer_lock(active_buffer->latch_);
+    if (active_buffer->is_full(log_record->log_tot_len_)) {
+        // 空间不足需要交换缓冲区
         swap_buffers();
-        active_buffer = &log_buffers_[active_buffer_index_];
+        current_index = active_buffer_index_.load(std::memory_order_acquire);
+        active_buffer = &log_buffers_[current_index];
+        
+        // 获取新缓冲区的锁
+        active_buffer->latch_.lock();
     }
     
-    // 分配一个日志记录号
-    log_record->lsn_ = global_lsn_++;
-    // 将日志记录添加到当前活跃缓冲区中
+    // 分配日志号并追加日志
+    log_record->lsn_ = global_lsn_.fetch_add(1, std::memory_order_relaxed);
     active_buffer->append(log_record);
-    // 设置脏标志
-    is_dirty_ = true;
+    
+    // 如果缓冲区接近满，通知后台线程
+    if (active_buffer->offset_ > LOG_BUFFER_SIZE * 0.8) {
+        flush_cv_.notify_one();
+    }
+    
     return log_record->lsn_;
 }
 
-/**
- * @description: 交换双缓冲区
- */
 void LogManager::swap_buffers() {
-    // 获取当前非活跃缓冲区的索引
-    int flush_buffer_index = 1 - active_buffer_index_;
-    LogBuffer* flush_buffer = &log_buffers_[flush_buffer_index];
+    int new_index = 1 - active_buffer_index_.load(std::memory_order_acquire);
     
-    // 如果非活跃缓冲区有数据，先刷盘
-    if (flush_buffer->size() > 0) {
-        disk_manager_->write_log(flush_buffer->buffer_, flush_buffer->size());
-        persist_lsn_ = global_lsn_ - 1;
-        flush_buffer->reset();
+    // 原子交换缓冲区
+    int old_index = active_buffer_index_.exchange(new_index, std::memory_order_acq_rel);
+    
+    // 获取原缓冲区的锁并刷盘
+    LogBuffer* old_buffer = &log_buffers_[old_index];
+    {
+        std::lock_guard lock(old_buffer->latch_);
+        if (old_buffer->size() > 0) {
+            disk_manager_->write_log(old_buffer->buffer_, old_buffer->size());
+            persist_lsn_.store(global_lsn_.load() - 1, std::memory_order_release);
+            old_buffer->reset();
+        }
     }
     
-    // 交换活跃缓冲区
-    active_buffer_index_ = flush_buffer_index;
-    
-    // 通知刷盘线程有新数据需要处理
+    // 通知后台线程
     flush_cv_.notify_one();
 }
 
-/**
- * @description: 把日志缓冲区的内容刷到磁盘中
- */
-void LogManager::flush_log_to_disk()
-{
-    std::lock_guard lock(latch_);
-    flush_log_to_disk_without_lock();
-}
-
-void LogManager::flush_log_to_disk_without_lock()
-{
-    if(is_dirty_) {
-        // 刷新当前活跃缓冲区
-        LogBuffer* active_buffer = &log_buffers_[active_buffer_index_];
-        if (active_buffer->size() > 0) {
-            disk_manager_->write_log(active_buffer->buffer_, active_buffer->size());
-            active_buffer->reset();
-        }
-        
-        // 刷新非活跃缓冲区
-        LogBuffer* inactive_buffer = &log_buffers_[1 - active_buffer_index_];
+void LogManager::flush_log_to_disk() {
+    // 刷非活跃缓冲区
+    int inactive_index = 1 - active_buffer_index_.load(std::memory_order_acquire);
+    LogBuffer* inactive_buffer = &log_buffers_[inactive_index];
+    {
+        std::lock_guard lock(inactive_buffer->latch_);
         if (inactive_buffer->size() > 0) {
             disk_manager_->write_log(inactive_buffer->buffer_, inactive_buffer->size());
+            persist_lsn_.store(global_lsn_.load() - 1, std::memory_order_release);
             inactive_buffer->reset();
         }
-        
-        persist_lsn_ = global_lsn_ - 1;
-        is_dirty_ = false;
+    }
+    
+    // 刷活跃缓冲区（需要临时交换）
+    int current = active_buffer_index_.load(std::memory_order_acquire);
+    LogBuffer* active_buffer = &log_buffers_[current];
+    {
+        std::lock_guard lock(active_buffer->latch_);
+        if (active_buffer->size() > 0) {
+            disk_manager_->write_log(active_buffer->buffer_, active_buffer->size());
+            persist_lsn_.store(global_lsn_.load() - 1, std::memory_order_release);
+            active_buffer->reset();
+        }
     }
 }
 
-/**
- * @description: 周期性的把日志缓冲区的内容刷到磁盘中
- */
 void LogManager::flush_log_to_disk_periodically() {
     while (!shutdown_) {
-        std::unique_lock<std::mutex> lock(flush_mutex_);
+        // 获取非活跃缓冲区索引
+        int inactive_index = 1 - active_buffer_index_.load(std::memory_order_acquire);
+        LogBuffer* inactive_buffer = &log_buffers_[inactive_index];
         
-        // 等待一定时间或被唤醒
-        flush_cv_.wait_for(lock, std::chrono::milliseconds(10), [this] {
-            return shutdown_.load() || is_dirty_;
-        });
-        
-        if (shutdown_) {
-            break;
+        {
+            std::unique_lock lock(flush_mutex_);
+            // 等待通知或超时
+            flush_cv_.wait_for(lock, std::chrono::milliseconds(10), [this] {
+                return shutdown_.load();
+            });
+            
+            if (shutdown_) break;
         }
         
-        // 立即交换缓冲区并刷盘
-        {
-            std::lock_guard<std::mutex> log_lock(latch_);
-            if (is_dirty_) {
-                // 获取非活跃缓冲区进行刷盘
-                int flush_buffer_index = 1 - active_buffer_index_;
-                LogBuffer* flush_buffer = &log_buffers_[flush_buffer_index];
-                
-                if (flush_buffer->size() > 0) {
-                    disk_manager_->write_log(flush_buffer->buffer_, flush_buffer->size());
-                    persist_lsn_ = global_lsn_ - 1;
-                    flush_buffer->reset();
-                }
-                
-                // 如果当前活跃缓冲区也有数据，交换后刷盘
-                LogBuffer* active_buffer = &log_buffers_[active_buffer_index_];
-                if (active_buffer->size() > 0) {
-                    // 交换缓冲区
-                    active_buffer_index_ = flush_buffer_index;
-                    
-                    // 刷新原来的活跃缓冲区（现在变成非活跃）
-                    disk_manager_->write_log(active_buffer->buffer_, active_buffer->size());
-                    persist_lsn_ = global_lsn_ - 1;
-                    active_buffer->reset();
-                }
-                
-                is_dirty_ = false;
+        // 检查非活跃缓冲区
+        if (inactive_buffer->size() > 0) {
+            std::lock_guard buffer_lock(inactive_buffer->latch_);
+            if (inactive_buffer->size() > 0) {
+                disk_manager_->write_log(inactive_buffer->buffer_, inactive_buffer->size());
+                persist_lsn_.store(global_lsn_.load() - 1, std::memory_order_release);
+                inactive_buffer->reset();
             }
         }
     }
+    
+    // 退出前确保所有日志刷盘
+    flush_log_to_disk();
 }
 
 void LogManager::create_static_check_point(TransactionManager *txn_mgr)
 {
     std::lock_guard lock(latch_);
-    flush_log_to_disk_without_lock();
+    flush_log_to_disk();
 
     int offset = 0;
     buffer_pool_manager_->force_flush_all_pages();
@@ -186,7 +166,7 @@ void LogManager::create_static_check_point(TransactionManager *txn_mgr)
         delete log_record;
     }
     disk_manager_->change_log_file();
-    flush_log_to_disk_without_lock();
+    flush_log_to_disk();
     txn_mgr->flush_txn_id();
 }
 
