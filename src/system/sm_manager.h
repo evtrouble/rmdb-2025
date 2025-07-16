@@ -112,6 +112,12 @@ public:
     void load_csv_data_threaded_batch(std::string &file_name, std::string &tab_name, Context *context);
     void batch_reader_thread_func(const std::string &file_name, ThreadSafeBatchQueue &queue,
                                   const TabMeta &tab, int hidden_column_count, Context *context);
+    void batch_reader_thread_func_dual(const std::string &file_name, 
+                                       ThreadSafeBatchQueue &queue1,
+                                       ThreadSafeBatchQueue &queue2,
+                                       const TabMeta &tab, 
+                                       int hidden_column_count, 
+                                       Context *context);
     void batch_processor_thread_func(ThreadSafeBatchQueue &queue, const std::string &tab_name, Context *context);
 
 private:

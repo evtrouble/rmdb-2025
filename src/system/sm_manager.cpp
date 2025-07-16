@@ -1280,53 +1280,69 @@ void SmManager::update_indexes_for_record_threaded(const RmRecord &rec, const Ri
     }
 }
 
-// 双缓冲 + 页级批量插入的优化实现
+// 双缓冲 + 页级批量插入的优化实现（双线程插入版本）
 void SmManager::load_csv_data_threaded_batch(std::string &file_name, std::string &tab_name, Context *context)
 {
-    const size_t BATCH_SIZE = 1000; // 每批处理的记录数
-    
     auto tab_ = db_.get_table(tab_name);
     TransactionManager *txn_mgr = context->txn_->get_txn_manager();
     int hidden_column_count = txn_mgr->get_hidden_column_count();
     
-    // 创建批量处理队列
-    ThreadSafeBatchQueue batch_queue;
-    batch_queue.ihs_.reserve(tab_.indexes.size());
-    batch_queue.index_col_offsets_.reserve(tab_.indexes.size());
-    batch_queue.records_.reserve(tab_.indexes.size());
-    for (auto &index : tab_.indexes) {
-        batch_queue.ihs_.emplace_back(get_index_handle(get_ix_manager()->get_index_name(tab_name, index.cols)));
-        std::vector<int> offsets;
-        for (auto &col : index.cols) {
-            offsets.emplace_back(col.offset);
+    // 创建两个批量处理队列，用于两个插入线程
+    ThreadSafeBatchQueue batch_queue1, batch_queue2;
+    
+    // 为两个队列分别初始化索引句柄
+    auto init_queue = [&](ThreadSafeBatchQueue &queue) {
+        queue.ihs_.reserve(tab_.indexes.size());
+        queue.index_col_offsets_.reserve(tab_.indexes.size());
+        queue.records_.reserve(tab_.indexes.size());
+        for (auto &index : tab_.indexes) {
+            queue.ihs_.emplace_back(get_index_handle(get_ix_manager()->get_index_name(tab_name, index.cols)));
+            std::vector<int> offsets;
+            for (auto &col : index.cols) {
+                offsets.emplace_back(col.offset);
+            }
+            queue.index_col_offsets_.emplace_back(std::move(offsets));
+            queue.records_.emplace_back(new char[index.col_tot_len]);
         }
-        batch_queue.index_col_offsets_.emplace_back(std::move(offsets));
-        batch_queue.records_.emplace_back(new char[index.col_tot_len]);
-    }
+    };
+    
+    init_queue(batch_queue1);
+    init_queue(batch_queue2);
     
     // auto start_time = std::chrono::high_resolution_clock::now();
     
-    // 启动批量读取和解析线程
-    std::thread batch_reader([this, &file_name, &batch_queue, &tab_, hidden_column_count, context, BATCH_SIZE]() {
+    // 启动批量读取和解析线程（负载均衡分发到两个队列）
+    std::thread batch_reader([this, &file_name, &batch_queue1, &batch_queue2, &tab_, hidden_column_count, context]() {
         try {
-            batch_reader_thread_func(file_name, batch_queue, tab_, hidden_column_count, context);
+            batch_reader_thread_func_dual(file_name, batch_queue1, batch_queue2, tab_, hidden_column_count, context);
         } catch (...) {
-            batch_queue.set_exception(std::current_exception());
+            batch_queue1.set_exception(std::current_exception());
+            batch_queue2.set_exception(std::current_exception());
         }
     });
     
-    // 启动批量插入线程
-    std::thread batch_processor([this, &batch_queue, &tab_name, context]() {
+    // 启动第一个批量插入线程
+    std::thread batch_processor1([this, &batch_queue1, &tab_name, context]() {
         try {
-            batch_processor_thread_func(batch_queue, tab_name, context);
+            batch_processor_thread_func(batch_queue1, tab_name, context);
         } catch (...) {
-            batch_queue.set_exception(std::current_exception());
+            batch_queue1.set_exception(std::current_exception());
         }
     });
     
-    // 等待线程完成
+    // 启动第二个批量插入线程
+    std::thread batch_processor2([this, &batch_queue2, &tab_name, context]() {
+        try {
+            batch_processor_thread_func(batch_queue2, tab_name, context);
+        } catch (...) {
+            batch_queue2.set_exception(std::current_exception());
+        }
+    });
+    
+    // 等待所有线程完成
     batch_reader.join();
-    batch_processor.join();
+    batch_processor1.join();
+    batch_processor2.join();
     
     // auto end_time = std::chrono::high_resolution_clock::now();
     // auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
@@ -1379,6 +1395,89 @@ void SmManager::batch_reader_thread_func(const std::string &file_name, ThreadSaf
     final_batch->is_final = true;
     queue.push(final_batch);
     queue.set_finished();
+    
+    file.close();
+}
+
+// 双队列批量读取和解析线程（负载均衡版本）
+void SmManager::batch_reader_thread_func_dual(const std::string &file_name, 
+                                            ThreadSafeBatchQueue &queue1,
+                                            ThreadSafeBatchQueue &queue2,
+                                            const TabMeta &tab, 
+                                            int hidden_column_count, 
+                                            Context *context)
+{
+    std::ifstream file(file_name);
+    if (!file.is_open()) {
+        throw RMDBError("Failed to open file: " + file_name);
+    }
+    
+    // 跳过表头
+    std::string line;
+    std::getline(file, line);
+    
+    const size_t BATCH_SIZE = 1000;
+    auto current_batch1 = std::make_shared<BatchDataChunk>();
+    auto current_batch2 = std::make_shared<BatchDataChunk>();
+    bool use_queue1 = true; // 用于交替分发到两个队列
+    
+    while (std::getline(file, line)) {
+        if (line.empty()) continue;
+        
+        try {
+            // 解析CSV行为记录
+            auto record = parse_csv_to_record(line, tab, hidden_column_count, context);
+            
+            // 交替分发到两个批次
+            if (use_queue1) {
+                current_batch1->records.emplace_back(std::move(record));
+                current_batch1->raw_lines.emplace_back(std::move(line));
+                
+                // 当批次达到指定大小时，发送到处理队列1
+                if (current_batch1->records.size() >= BATCH_SIZE) {
+                    queue1.push(current_batch1);
+                    current_batch1 = std::make_shared<BatchDataChunk>();
+                }
+            } else {
+                current_batch2->records.emplace_back(std::move(record));
+                current_batch2->raw_lines.emplace_back(std::move(line));
+                
+                // 当批次达到指定大小时，发送到处理队列2
+                if (current_batch2->records.size() >= BATCH_SIZE) {
+                    queue2.push(current_batch2);
+                    current_batch2 = std::make_shared<BatchDataChunk>();
+                }
+            }
+            
+            // 切换队列，实现负载均衡
+            use_queue1 = !use_queue1;
+            
+        } catch (const std::exception &e) {
+            std::cerr << "[批量读取线程] 解析CSV行时出错: " << e.what() << std::endl;
+            std::cerr << "问题行内容: " << line << std::endl;
+            // 继续处理下一行
+        }
+    }
+    
+    // 发送剩余记录
+    if (!current_batch1->records.empty()) {
+        queue1.push(current_batch1);
+    }
+    
+    if (!current_batch2->records.empty()) {
+        queue2.push(current_batch2);
+    }
+    
+    // 发送结束标志到两个队列
+    auto final_batch1 = std::make_shared<BatchDataChunk>();
+    final_batch1->is_final = true;
+    queue1.push(final_batch1);
+    queue1.set_finished();
+    
+    auto final_batch2 = std::make_shared<BatchDataChunk>();
+    final_batch2->is_final = true;
+    queue2.push(final_batch2);
+    queue2.set_finished();
     
     file.close();
 }
