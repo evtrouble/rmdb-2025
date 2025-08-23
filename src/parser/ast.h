@@ -604,7 +604,10 @@ namespace ast
         virtual TreeNodeType Nodetype() const override { return TreeNodeType::CreateStaticCheckpoint; }
     };
 
-    extern std::unique_ptr<ast::TreeNode> parse_tree;
-
+    // 解析器状态，每个线程一个实例
+    struct ParserState {
+        std::string error_msg;
+        std::unique_ptr<ast::TreeNode> parse_tree;
+    };
 }
 #define YYSTYPE ast::SemValue

@@ -23,11 +23,13 @@ See the Mulan PSL v2 for more details. */
 #include "optimizer/planner.h"
 #include "portal.h"
 #include "analyze/analyze.h"
+#include "parser/ast.h"
 
 #define SOCK_PORT 8765
 #define MAX_CONN_LIMIT 256
 
 static bool should_exit = false;
+extern int sql_parse(const char *st, ast::ParserState *sql_result);
 
 // 构建全局所需的管理器对象
 auto disk_manager = std::make_unique<DiskManager>();
@@ -44,7 +46,6 @@ auto log_manager = std::make_unique<LogManager>(disk_manager.get(), buffer_pool_
 auto recovery = std::make_unique<RecoveryManager>(disk_manager.get(), buffer_pool_manager.get(), sm_manager.get(), txn_manager.get());
 auto portal = std::make_unique<Portal>(sm_manager.get());
 auto analyze = std::make_unique<Analyze>(sm_manager.get());
-pthread_mutex_t *buffer_mutex;
 pthread_mutex_t *sockfd_mutex;
 
 static jmp_buf jmpbuf;
@@ -124,22 +125,18 @@ void *client_handler(void *sock_fd)
         offset = 0;
         SetTransaction(&txn_id, context.get());
         context->clearFlags(); // 清除标志位
-
-        // 用于判断是否已经调用了yy_delete_buffer来删除buf
-        bool finish_analyze = false;
-        pthread_mutex_lock(buffer_mutex);
-        YY_BUFFER_STATE buf = yy_scan_string(data_recv);
-        if (yyparse() == 0)
+        
+        // 准备解析结果
+        ast::ParserState parse_result;
+        
+        if (sql_parse(data_recv, &parse_result) == 0)
         {
-            if (ast::parse_tree != nullptr)
+            if (parse_result.parse_tree != nullptr)
             {
                 try
                 {
                     // analyze and rewrite
-                    std::unique_ptr<Query> query = analyze->do_analyze(ast::parse_tree, context.get());
-                    yy_delete_buffer(buf);
-                    finish_analyze = true;
-                    pthread_mutex_unlock(buffer_mutex);
+                    std::unique_ptr<Query> query = analyze->do_analyze(parse_result.parse_tree, context.get());
                     // 优化器
                     std::unique_ptr<Plan> plan = optimizer->plan_query(query, context.get());
                     std::unique_ptr<PortalStmt> portalStmt = portal->start(plan, context.get());
@@ -218,11 +215,6 @@ void *client_handler(void *sock_fd)
                 }
             }
         }
-        if (!finish_analyze)
-        {
-            yy_delete_buffer(buf);
-            pthread_mutex_unlock(buffer_mutex);
-        }
         // future TODO: 格式化 sql_handler.result, 传给客户端
         // send result with fixed format, use protobuf in the future
         data_send[offset] = '\0';
@@ -258,10 +250,8 @@ void *client_handler(void *sock_fd)
 
 void start_server()
 {
-    // init mutex
-    buffer_mutex = (pthread_mutex_t *)malloc(sizeof(pthread_mutex_t));
+    // init mutex (只需要sockfd互斥锁)
     sockfd_mutex = (pthread_mutex_t *)malloc(sizeof(pthread_mutex_t));
-    pthread_mutex_init(buffer_mutex, nullptr);
     pthread_mutex_init(sockfd_mutex, nullptr);
 
     int sockfd_server;

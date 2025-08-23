@@ -12,6 +12,7 @@
 %option 8bit
 %option full
 %option nodefault
+%option reentrant
 
 %{
 #include "ast.h"
@@ -162,3 +163,7 @@ value_path [\.|\/][^ \t]+\.csv
     /* unexpected char */
 . { std::cerr << "Lexer Error: unexpected character " << yytext[0] << std::endl; }
 %%
+
+void scan_string(const char *str, yyscan_t scanner) {
+  yy_switch_to_buffer(yy_scan_string(str, scanner), scanner);
+}

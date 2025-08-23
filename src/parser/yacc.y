@@ -7,27 +7,20 @@
 #include <cmath>
 #include <sstream>
 #include <iomanip>
+#include "lex.yy.h"
 
 // 浮点数精度常量
 const int FLOAT_PRECISION = 6;
 const float FLOAT_PRECISION_MULTIPLIER = std::pow(10, FLOAT_PRECISION);
-
-int yylex(YYSTYPE *yylval, YYLTYPE *yylloc);
-
-void yyerror(YYLTYPE *locp, const char* s) {
-    //std::cerr << "Parser Error at line " << locp->first_line << " column " << locp->first_column << ": " << s << std::endl;
-        std::string error_msg = "Parser Error at line " + std::to_string(locp->first_line) +
-                           " column " + std::to_string(locp->first_column) + ": " + s + "\n";
-    std::cerr << error_msg;
-
-    // 将错误信息保存到全局变量中，以便后续传递给客户端
-    extern char *g_error_msg;
-    if (g_error_msg != nullptr) {
-        strcpy(g_error_msg, error_msg.c_str());
-    }
-}
-
 using namespace ast;
+
+// 线程安全：通过额外参数传递解析结果
+void yyerror(YYLTYPE *locp, const char* s, ParserState* result, yyscan_t scanner, const char* msg) {
+    std::string error_msg = "Parser Error at line " + std::to_string(locp->first_line) +
+                           " column " + std::to_string(locp->first_column) + ": " + msg + "\n";
+    std::cerr << error_msg;
+    result->error_msg = std::move(error_msg);
+}
 %}
 
 %destructor { delete $$; } <sv_str>
@@ -54,6 +47,11 @@ using namespace ast;
 %locations
 // enable verbose syntax error message
 %define parse.error verbose
+%lex-param { yyscan_t scanner }
+/** 这些定义了在yyparse函数中的参数 **/
+%parse-param { const char * sql_string }
+%parse-param { ast::ParserState* result }
+%parse-param { void * scanner }
 
 %define lr.default-reduction most
 %define lr.keep-unreachable-state false
@@ -102,27 +100,27 @@ SUM COUNT MAX MIN AVG AS LOAD
 start:
         stmt ';'
     {
-        parse_tree = std::unique_ptr<ast::TreeNode>($1);
+        result->parse_tree = std::unique_ptr<ast::TreeNode>($1);
         YYACCEPT;
     }
     |   HELP
     {
-        parse_tree = std::make_unique<Help>();
+        result->parse_tree = std::make_unique<Help>();
         YYACCEPT;
     }
     |   EXIT
     {
-        parse_tree = nullptr;
+        result->parse_tree = nullptr;
         YYACCEPT;
     }
     |   T_EOF
     {
-        parse_tree = nullptr;
+        result->parse_tree = nullptr;
         YYACCEPT;
     }
     |  io_stmt
     {
-        parse_tree = std::unique_ptr<ast::TreeNode>($1);
+        result->parse_tree = std::unique_ptr<ast::TreeNode>($1);
         YYACCEPT;
     }
     ;
@@ -764,3 +762,14 @@ ALIAS: IDENTIFIER { $$ = $1; };
 fileName: VALUE_PATH { $$ = $1; };
 
 %%
+
+extern void scan_string(const char *str, yyscan_t scanner);
+
+int sql_parse(const char *s, ast::ParserState *sql_result) {
+  yyscan_t scanner;
+  yylex_init(&scanner);
+  scan_string(s, scanner);
+  int result = yyparse(s, sql_result, scanner);
+  yylex_destroy(scanner);
+  return result;
+}
